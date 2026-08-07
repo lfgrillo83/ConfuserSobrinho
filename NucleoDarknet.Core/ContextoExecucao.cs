@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using dnlib.DotNet;
 using NucleoDarknet.Core.Logging;
@@ -65,6 +66,9 @@ namespace NucleoDarknet.Core
             Registry = new RegistroServicos();
             Anotacoes = new AnotadorMetadados();
             DataInicio = DateTime.Now;
+            Logger = new LoggerConsole();
+            DiretorioBase = System.Environment.CurrentDirectory;
+            DiretorioSaida = System.IO.Path.Combine(DiretorioBase, "output");
         }
 
         /// <summary>
