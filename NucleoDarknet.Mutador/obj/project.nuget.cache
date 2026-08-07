@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "dgSpecHash": "psc4aMTLx5+vMVwQCznHZXCT1VvnNZrVM5aCOPFNHE0uFNcHjWwHcsf//p5THx0evuJ4mmqBn2tywn8hnnSxgw==",
+  "success": true,
+  "projectFilePath": "/opt/tools/ConfuserSobrinho/NucleoDarknet.Mutador/NucleoDarknet.Mutador.csproj",
+  "expectedPackageFiles": [
+    "/home/w41l3r/.nuget/packages/dnlib/4.5.0/dnlib.4.5.0.nupkg.sha512",
+    "/home/w41l3r/.nuget/packages/microsoft.netcore.app.ref/6.0.8/microsoft.netcore.app.ref.6.0.8.nupkg.sha512",
+    "/home/w41l3r/.nuget/packages/microsoft.aspnetcore.app.ref/6.0.8/microsoft.aspnetcore.app.ref.6.0.8.nupkg.sha512"
+  ],
+  "logs": []
+}

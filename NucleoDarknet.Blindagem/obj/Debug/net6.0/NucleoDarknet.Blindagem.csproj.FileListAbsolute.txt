@@ -1,0 +1,15 @@
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Blindagem/bin/Debug/net6.0/NucleoDarknet.Blindagem.deps.json
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Blindagem/bin/Debug/net6.0/NucleoDarknet.Blindagem.dll
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Blindagem/bin/Debug/net6.0/NucleoDarknet.Blindagem.pdb
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Blindagem/bin/Debug/net6.0/NucleoDarknet.Core.dll
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Blindagem/bin/Debug/net6.0/NucleoDarknet.Core.pdb
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Blindagem/obj/Debug/net6.0/NucleoDarknet.Blindagem.csproj.AssemblyReference.cache
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Blindagem/obj/Debug/net6.0/NucleoDarknet.Blindagem.GeneratedMSBuildEditorConfig.editorconfig
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Blindagem/obj/Debug/net6.0/NucleoDarknet.Blindagem.AssemblyInfoInputs.cache
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Blindagem/obj/Debug/net6.0/NucleoDarknet.Blindagem.AssemblyInfo.cs
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Blindagem/obj/Debug/net6.0/NucleoDarknet.Blindagem.csproj.CoreCompileInputs.cache
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Blindagem/obj/Debug/net6.0/NucleoDarknet.Blindagem.csproj.CopyComplete
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Blindagem/obj/Debug/net6.0/NucleoDarknet.Blindagem.dll
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Blindagem/obj/Debug/net6.0/refint/NucleoDarknet.Blindagem.dll
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Blindagem/obj/Debug/net6.0/NucleoDarknet.Blindagem.pdb
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Blindagem/obj/Debug/net6.0/ref/NucleoDarknet.Blindagem.dll

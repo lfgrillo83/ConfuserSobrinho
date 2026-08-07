@@ -1,0 +1,15 @@
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Chimera/bin/Debug/net6.0/NucleoDarknet.Chimera.deps.json
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Chimera/bin/Debug/net6.0/NucleoDarknet.Chimera.dll
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Chimera/bin/Debug/net6.0/NucleoDarknet.Chimera.pdb
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Chimera/bin/Debug/net6.0/NucleoDarknet.Core.dll
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Chimera/bin/Debug/net6.0/NucleoDarknet.Core.pdb
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Chimera/obj/Debug/net6.0/NucleoDarknet.Chimera.csproj.AssemblyReference.cache
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Chimera/obj/Debug/net6.0/NucleoDarknet.Chimera.GeneratedMSBuildEditorConfig.editorconfig
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Chimera/obj/Debug/net6.0/NucleoDarknet.Chimera.AssemblyInfoInputs.cache
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Chimera/obj/Debug/net6.0/NucleoDarknet.Chimera.AssemblyInfo.cs
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Chimera/obj/Debug/net6.0/NucleoDarknet.Chimera.csproj.CoreCompileInputs.cache
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Chimera/obj/Debug/net6.0/NucleoDarknet.Chimera.csproj.CopyComplete
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Chimera/obj/Debug/net6.0/NucleoDarknet.Chimera.dll
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Chimera/obj/Debug/net6.0/refint/NucleoDarknet.Chimera.dll
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Chimera/obj/Debug/net6.0/NucleoDarknet.Chimera.pdb
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Chimera/obj/Debug/net6.0/ref/NucleoDarknet.Chimera.dll

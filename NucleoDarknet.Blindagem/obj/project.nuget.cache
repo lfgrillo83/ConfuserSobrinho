@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "dgSpecHash": "J+EwGcToD/2T9Dc0bXcR5JB3VLYcII/c/Q3ObbfH+nIMz3J9JHYdPgKYpy5csN/2+D1qFLMNGlaRhTF2l2WceQ==",
+  "success": true,
+  "projectFilePath": "/opt/tools/ConfuserSobrinho/NucleoDarknet.Blindagem/NucleoDarknet.Blindagem.csproj",
+  "expectedPackageFiles": [
+    "/home/w41l3r/.nuget/packages/dnlib/4.5.0/dnlib.4.5.0.nupkg.sha512",
+    "/home/w41l3r/.nuget/packages/microsoft.netcore.app.ref/6.0.8/microsoft.netcore.app.ref.6.0.8.nupkg.sha512",
+    "/home/w41l3r/.nuget/packages/microsoft.aspnetcore.app.ref/6.0.8/microsoft.aspnetcore.app.ref.6.0.8.nupkg.sha512"
+  ],
+  "logs": []
+}

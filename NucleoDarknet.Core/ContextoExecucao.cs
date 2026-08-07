@@ -1,0 +1,81 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using dnlib.DotNet;
+using NucleoDarknet.Core.Logging;
+
+namespace NucleoDarknet.Core
+{
+    /// <summary>
+    /// Contexto de execução compartilhado entre todas as fases
+    /// Contém estado global, serviços e configurações
+    /// </summary>
+    public class ContextoExecucao
+    {
+        /// <summary>
+        /// Logger para mensagens
+        /// </summary>
+        public ILoggerOscurecimento Logger { get; set; }
+
+        /// <summary>
+        /// Assemblies carregados
+        /// </summary>
+        public List<ModuleDef> Modulos { get; set; }
+
+        /// <summary>
+        /// Resolvedor de assemblies (dnlib)
+        /// </summary>
+        public AssemblyResolver Resolvedor { get; set; }
+
+        /// <summary>
+        /// Token para cancelamento de operação
+        /// </summary>
+        public CancellationToken TokenCancelamento { get; set; }
+
+        /// <summary>
+        /// Diretório base
+        /// </summary>
+        public string DiretorioBase { get; set; }
+
+        /// <summary>
+        /// Diretório de saída
+        /// </summary>
+        public string DiretorioSaida { get; set; }
+
+        /// <summary>
+        /// Registro de serviços (Service Locator)
+        /// </summary>
+        public RegistroServicos Registry { get; set; }
+
+        /// <summary>
+        /// Anotações de metadados (key-value para cada símbolo)
+        /// </summary>
+        public AnotadorMetadados Anotacoes { get; set; }
+
+        /// <summary>
+        /// Data/hora de início
+        /// </summary>
+        public DateTime DataInicio { get; set; }
+
+        public ContextoExecucao()
+        {
+            Modulos = new List<ModuleDef>();
+            Resolvedor = new AssemblyResolver();
+            TokenCancelamento = CancellationToken.None;
+            Registry = new RegistroServicos();
+            Anotacoes = new AnotadorMetadados();
+            DataInicio = DateTime.Now;
+        }
+
+        /// <summary>
+        /// Verifica se foi solicitado cancelamento
+        /// </summary>
+        public void VerificarCancelamento()
+        {
+            if (TokenCancelamento.IsCancellationRequested)
+            {
+                throw new OperationCanceledException("Operação cancelada pelo usuário");
+            }
+        }
+    }
+}

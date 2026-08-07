@@ -1,0 +1,15 @@
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Executor/bin/Debug/net6.0/NucleoDarknet.Executor.deps.json
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Executor/bin/Debug/net6.0/NucleoDarknet.Executor.dll
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Executor/bin/Debug/net6.0/NucleoDarknet.Executor.pdb
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Executor/bin/Debug/net6.0/NucleoDarknet.Core.dll
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Executor/bin/Debug/net6.0/NucleoDarknet.Core.pdb
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Executor/obj/Debug/net6.0/NucleoDarknet.Executor.csproj.AssemblyReference.cache
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Executor/obj/Debug/net6.0/NucleoDarknet.Executor.GeneratedMSBuildEditorConfig.editorconfig
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Executor/obj/Debug/net6.0/NucleoDarknet.Executor.AssemblyInfoInputs.cache
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Executor/obj/Debug/net6.0/NucleoDarknet.Executor.AssemblyInfo.cs
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Executor/obj/Debug/net6.0/NucleoDarknet.Executor.csproj.CoreCompileInputs.cache
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Executor/obj/Debug/net6.0/NucleoDarknet.Executor.csproj.CopyComplete
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Executor/obj/Debug/net6.0/NucleoDarknet.Executor.dll
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Executor/obj/Debug/net6.0/refint/NucleoDarknet.Executor.dll
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Executor/obj/Debug/net6.0/NucleoDarknet.Executor.pdb
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Executor/obj/Debug/net6.0/ref/NucleoDarknet.Executor.dll

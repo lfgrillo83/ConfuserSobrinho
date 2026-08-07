@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "dgSpecHash": "ttBDbrvKgF1IcHd+ljYZK5A8xPIB+BRjIHxgsUUZWmiFeZ5FNj/wqEsOupMzyl8lCbcT8B/1b/K4UraEFT2xsQ==",
+  "success": true,
+  "projectFilePath": "/opt/tools/ConfuserSobrinho/NucleoDarknet.GUI/NucleoDarknet.GUI.csproj",
+  "expectedPackageFiles": [
+    "/home/w41l3r/.nuget/packages/microsoft.netcore.app.ref/6.0.8/microsoft.netcore.app.ref.6.0.8.nupkg.sha512",
+    "/home/w41l3r/.nuget/packages/microsoft.aspnetcore.app.ref/6.0.8/microsoft.aspnetcore.app.ref.6.0.8.nupkg.sha512"
+  ],
+  "logs": []
+}

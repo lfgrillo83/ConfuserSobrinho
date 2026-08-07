@@ -1,0 +1,15 @@
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Mutador/bin/Debug/net6.0/NucleoDarknet.Mutador.deps.json
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Mutador/bin/Debug/net6.0/NucleoDarknet.Mutador.dll
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Mutador/bin/Debug/net6.0/NucleoDarknet.Mutador.pdb
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Mutador/bin/Debug/net6.0/NucleoDarknet.Core.dll
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Mutador/bin/Debug/net6.0/NucleoDarknet.Core.pdb
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Mutador/obj/Debug/net6.0/NucleoDarknet.Mutador.csproj.AssemblyReference.cache
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Mutador/obj/Debug/net6.0/NucleoDarknet.Mutador.GeneratedMSBuildEditorConfig.editorconfig
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Mutador/obj/Debug/net6.0/NucleoDarknet.Mutador.AssemblyInfoInputs.cache
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Mutador/obj/Debug/net6.0/NucleoDarknet.Mutador.AssemblyInfo.cs
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Mutador/obj/Debug/net6.0/NucleoDarknet.Mutador.csproj.CoreCompileInputs.cache
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Mutador/obj/Debug/net6.0/NucleoDarknet.Mutador.csproj.CopyComplete
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Mutador/obj/Debug/net6.0/NucleoDarknet.Mutador.dll
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Mutador/obj/Debug/net6.0/refint/NucleoDarknet.Mutador.dll
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Mutador/obj/Debug/net6.0/NucleoDarknet.Mutador.pdb
+/opt/tools/ConfuserSobrinho/NucleoDarknet.Mutador/obj/Debug/net6.0/ref/NucleoDarknet.Mutador.dll

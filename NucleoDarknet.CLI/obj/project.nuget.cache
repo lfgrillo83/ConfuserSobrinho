@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "dgSpecHash": "fI5nTOhP6vSVer6rqM4Ci/3RLs2+Tv/svOk25M7HyVH48IJ2z9odIPpM7yjOLFPaotMl8hx4VZPNs7w70nlRrA==",
+  "success": true,
+  "projectFilePath": "/opt/tools/ConfuserSobrinho/NucleoDarknet.CLI/NucleoDarknet.CLI.csproj",
+  "expectedPackageFiles": [
+    "/home/w41l3r/.nuget/packages/dnlib/4.5.0/dnlib.4.5.0.nupkg.sha512",
+    "/home/w41l3r/.nuget/packages/microsoft.netcore.app.ref/6.0.8/microsoft.netcore.app.ref.6.0.8.nupkg.sha512",
+    "/home/w41l3r/.nuget/packages/microsoft.aspnetcore.app.ref/6.0.8/microsoft.aspnetcore.app.ref.6.0.8.nupkg.sha512",
+    "/home/w41l3r/.nuget/packages/microsoft.netcore.app.host.linux-x64/6.0.8/microsoft.netcore.app.host.linux-x64.6.0.8.nupkg.sha512"
+  ],
+  "logs": []
+}
