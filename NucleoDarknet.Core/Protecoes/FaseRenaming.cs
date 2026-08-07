@@ -68,10 +68,18 @@ namespace NucleoDarknet.Core.Protecoes
 
         protected override void RenomearSimbolo(object alvo, ContextoExecucao contexto)
         {
-            // Placeholder - será implementado na Semana 3 com dnlib
-            if (alvo is dnlib.DotNet.ITypeDefOrRef tipoDef)
+            if (alvo is dnlib.DotNet.TypeDef tipoDef)
             {
+                // Ignorar tipos do framework ou especiais
+                if (DeveIgnorar(tipoDef))
+                    return;
+
                 string original = ObterNomeOriginal(alvo);
+
+                // Não renomear tipos genéricos (é complexo)
+                if (tipoDef.HasGenericParameters)
+                    return;
+
                 string novo = Tabela.GerarERegistrar(alvo, original, "Type");
                 DefinirNovoNome(alvo, novo);
                 contexto.Logger.Debug($"Tipo renomeado: {original} → {novo}");
@@ -80,7 +88,7 @@ namespace NucleoDarknet.Core.Protecoes
 
         protected override string ObterNomeOriginal(object simbolo)
         {
-            return (simbolo as dnlib.DotNet.ITypeDefOrRef)?.Name?.String ?? "unknown";
+            return (simbolo as dnlib.DotNet.TypeDef)?.Name?.String ?? "unknown";
         }
 
         protected override void DefinirNovoNome(object simbolo, string novoNome)
@@ -89,6 +97,19 @@ namespace NucleoDarknet.Core.Protecoes
             {
                 typeDef.Name = novoNome;
             }
+        }
+
+        private static bool DeveIgnorar(dnlib.DotNet.TypeDef tipo)
+        {
+            // Ignorar tipos do namespace System
+            if (tipo.Namespace?.StartsWith("System") == true)
+                return true;
+
+            // Ignorar tipos especiais
+            if (tipo.IsSpecialName || tipo.IsRuntimeSpecialName)
+                return true;
+
+            return false;
         }
     }
 
@@ -107,9 +128,12 @@ namespace NucleoDarknet.Core.Protecoes
 
         protected override void RenomearSimbolo(object alvo, ContextoExecucao contexto)
         {
-            // Placeholder - será implementado na Semana 3 com dnlib
             if (alvo is dnlib.DotNet.MethodDef metodoDef)
             {
+                // Ignorar métodos especiais
+                if (DeveIgnorar(metodoDef))
+                    return;
+
                 string original = ObterNomeOriginal(alvo);
                 string novo = Tabela.GerarERegistrar(alvo, original, "Method");
                 DefinirNovoNome(alvo, novo);
@@ -129,6 +153,19 @@ namespace NucleoDarknet.Core.Protecoes
                 metodoDef.Name = novoNome;
             }
         }
+
+        private static bool DeveIgnorar(dnlib.DotNet.MethodDef metodo)
+        {
+            // Ignorar construtores, finalizadores e métodos especiais
+            if (metodo.IsSpecialName || metodo.IsRuntimeSpecialName)
+                return true;
+
+            // Ignorar entry point (Main)
+            if (metodo.Module?.EntryPoint == metodo)
+                return true;
+
+            return false;
+        }
     }
 
     /// <summary>
@@ -146,9 +183,12 @@ namespace NucleoDarknet.Core.Protecoes
 
         protected override void RenomearSimbolo(object alvo, ContextoExecucao contexto)
         {
-            // Placeholder - será implementado na Semana 3 com dnlib
             if (alvo is dnlib.DotNet.FieldDef campoDef)
             {
+                // Ignorar campos especiais
+                if (DeveIgnorar(campoDef))
+                    return;
+
                 string original = ObterNomeOriginal(alvo);
                 string novo = Tabela.GerarERegistrar(alvo, original, "Field");
                 DefinirNovoNome(alvo, novo);
@@ -167,6 +207,19 @@ namespace NucleoDarknet.Core.Protecoes
             {
                 campoDef.Name = novoNome;
             }
+        }
+
+        private static bool DeveIgnorar(dnlib.DotNet.FieldDef campo)
+        {
+            // Ignorar campos especiais (backing fields, constants)
+            if (campo.IsSpecialName || campo.IsRuntimeSpecialName)
+                return true;
+
+            // Ignorar campos literais
+            if (campo.IsLiteral)
+                return true;
+
+            return false;
         }
     }
 }

@@ -21,7 +21,7 @@ namespace NucleoDarknet.Core
         /// <summary>
         /// Assemblies carregados
         /// </summary>
-        public List<ModuleDef> Modulos { get; set; }
+        public List<ModuleDefMD> Modulos { get; set; }
 
         /// <summary>
         /// Resolvedor de assemblies (dnlib)
@@ -60,7 +60,7 @@ namespace NucleoDarknet.Core
 
         public ContextoExecucao()
         {
-            Modulos = new List<ModuleDef>();
+            Modulos = new List<ModuleDefMD>();
             Resolvedor = new AssemblyResolver();
             TokenCancelamento = CancellationToken.None;
             Registry = new RegistroServicos();
