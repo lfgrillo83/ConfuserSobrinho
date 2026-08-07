@@ -24,6 +24,20 @@ namespace NucleoDarknet.Core
         public List<ModuleDefMD> Modulos { get; set; }
 
         /// <summary>
+        /// Indica se este contexto é o DONO dos módulos em <see cref="Modulos"/>.
+        ///
+        /// Padrão: false (módulos emprestados). Normalmente quem carrega os módulos
+        /// é o <see cref="AssemblyLoader"/>, que já os descarta no próprio Dispose.
+        /// Se o contexto também os descartasse, o módulo seria liberado enquanto o
+        /// chamador ainda precisa dele — por exemplo para gravá-lo em disco depois
+        /// de aplicar as proteções, o que provocava NullReferenceException dentro do
+        /// ModuleWriter do dnlib.
+        ///
+        /// Defina como true apenas quando o contexto for realmente o proprietário.
+        /// </summary>
+        public bool PossuiModulos { get; set; } = false;
+
+        /// <summary>
         /// Resolvedor de assemblies (dnlib)
         /// </summary>
         public AssemblyResolver Resolvedor { get; set; }
@@ -87,12 +101,17 @@ namespace NucleoDarknet.Core
         /// </summary>
         public void Dispose()
         {
-            // Descartar módulos que são IDisposable
+            // Descartar módulos apenas se este contexto for o proprietário.
+            // Módulos emprestados (carregados pelo AssemblyLoader) continuam válidos
+            // após o Dispose do contexto, pois o chamador ainda pode precisar gravá-los.
             if (Modulos != null)
             {
-                foreach (var modulo in Modulos)
+                if (PossuiModulos)
                 {
-                    (modulo as IDisposable)?.Dispose();
+                    foreach (var modulo in Modulos)
+                    {
+                        (modulo as IDisposable)?.Dispose();
+                    }
                 }
                 Modulos.Clear();
             }
