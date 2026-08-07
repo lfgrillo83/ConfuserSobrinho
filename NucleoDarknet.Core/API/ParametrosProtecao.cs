@@ -13,18 +13,18 @@ namespace NucleoDarknet.Core.API
         /// <summary>
         /// Contexto de execução
         /// </summary>
-        public ContextoExecucao Contexto { get; set; }
+        public ContextoExecucao? Contexto { get; set; }
 
         /// <summary>
         /// Alvos a processar (módulos, tipos, métodos, etc)
         /// </summary>
-        public IEnumerable<object> Alvos { get; set; }
+        public IEnumerable<object>? Alvos { get; set; }
 
         /// <summary>
         /// Dicionário de parâmetros customizados por proteção
         /// Exemplo: { "modo", "agressivo" }, { "nivel", 3 }
         /// </summary>
-        private Dictionary<string, object> _parametros;
+        private readonly Dictionary<string, object> _parametros;
 
         public ParametrosProtecao()
         {
@@ -46,7 +46,7 @@ namespace NucleoDarknet.Core.API
         /// <summary>
         /// Obtém um parâmetro com valor padrão
         /// </summary>
-        public T ObterParametro<T>(string chave, T valorPadrao = default)
+        public T? ObterParametro<T>(string chave, T? valorPadrao = default)
         {
             if (string.IsNullOrEmpty(chave))
                 return valorPadrao;

@@ -3,6 +3,7 @@ namespace NucleoDarknet.Core.API
     /// <summary>
     /// Define quais tipos de símbolos uma proteção pode alvejar
     /// </summary>
+    [System.Flags]
     public enum AlvosProtecao
     {
         /// <summary>Módulos (.NET assemblies)</summary>

@@ -11,7 +11,7 @@ namespace NucleoDarknet.Core
     /// Contexto de execução compartilhado entre todas as fases
     /// Contém estado global, serviços e configurações
     /// </summary>
-    public class ContextoExecucao
+    public class ContextoExecucao : IDisposable
     {
         /// <summary>
         /// Logger para mensagens
@@ -81,5 +81,25 @@ namespace NucleoDarknet.Core
                 throw new OperationCanceledException("Operação cancelada pelo usuário");
             }
         }
+
+        /// <summary>
+        /// Libera recursos (módulos, resolvedor)
+        /// </summary>
+        public void Dispose()
+        {
+            // Descartar módulos que são IDisposable
+            if (Modulos != null)
+            {
+                foreach (var modulo in Modulos)
+                {
+                    (modulo as IDisposable)?.Dispose();
+                }
+                Modulos.Clear();
+            }
+
+            // Descartar resolvedor
+            (Resolvedor as IDisposable)?.Dispose();
+        }
     }
 }
+

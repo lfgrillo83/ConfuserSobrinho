@@ -6,7 +6,7 @@ namespace NucleoDarknet.Core.API
     /// Interface para sistema de marcação de símbolos
     /// Marcas indicam quais símbolos devem ser processados por proteções
     /// </summary>
-    public interface IMarcadorSymbolo
+    public interface IMarcadorSimbolo
     {
         /// <summary>
         /// Marca um símbolo para processamento
@@ -21,7 +21,7 @@ namespace NucleoDarknet.Core.API
         /// <summary>
         /// Verifica se um símbolo está marcado
         /// </summary>
-        bool EstaMarked(object simbolo, string chave);
+        bool EstaMarcado(object simbolo, string chave);
 
         /// <summary>
         /// Obtém valor da marcação

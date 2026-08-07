@@ -36,7 +36,7 @@ namespace NucleoDarknet.Core
         /// <summary>
         /// Obtém uma anotação de um objeto
         /// </summary>
-        public T Obter<T>(object alvo, string chave) where T : class
+        public T? Obter<T>(object alvo, string chave) where T : class
         {
             if (alvo == null)
                 return null;

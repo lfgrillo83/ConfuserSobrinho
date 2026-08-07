@@ -6,14 +6,25 @@ namespace NucleoDarknet.Core.API
 {
     /// <summary>
     /// Pipeline que gerencia a execução de fases de proteção
+    /// Mantém listas separadas de pre-fases, fases e pos-fases para cada etapa
     /// </summary>
     public class PipelineProtecoes
     {
         /// <summary>
-        /// Dicionário: Etapa -> Lista de fases
+        /// Estrutura que agrupa as três categorias de fases para uma etapa
         /// </summary>
-        private Dictionary<EtapaExecutacao, List<FaseProtecao>> _fases =
-            new Dictionary<EtapaExecutacao, List<FaseProtecao>>();
+        private class GrupoFases
+        {
+            public List<FaseProtecao> PreFases { get; } = new List<FaseProtecao>();
+            public List<FaseProtecao> Fases { get; } = new List<FaseProtecao>();
+            public List<FaseProtecao> PosFases { get; } = new List<FaseProtecao>();
+        }
+
+        /// <summary>
+        /// Dicionário: Etapa -> GrupoFases
+        /// </summary>
+        private Dictionary<EtapaExecutacao, GrupoFases> _fases =
+            new Dictionary<EtapaExecutacao, GrupoFases>();
 
         private ContextoExecucao _contexto;
 
@@ -21,10 +32,10 @@ namespace NucleoDarknet.Core.API
         {
             _contexto = contexto ?? throw new ArgumentNullException(nameof(contexto));
 
-            // Inicializar listas para cada etapa
+            // Inicializar grupos para cada etapa
             foreach (EtapaExecutacao etapa in Enum.GetValues(typeof(EtapaExecutacao)))
             {
-                _fases[etapa] = new List<FaseProtecao>();
+                _fases[etapa] = new GrupoFases();
             }
         }
 
@@ -36,12 +47,11 @@ namespace NucleoDarknet.Core.API
             if (fase == null)
                 throw new ArgumentNullException(nameof(fase));
 
-            var etapaAnterior = (EtapaExecutacao)(etapa - 1);
-            if (etapaAnterior >= 0)
-            {
-                _fases[etapaAnterior].Add(fase);
-                fase.Etapa = etapaAnterior;
-            }
+            if (!_fases.ContainsKey(etapa))
+                throw new ArgumentOutOfRangeException(nameof(etapa), $"Etapa {etapa} inválida");
+
+            _fases[etapa].PreFases.Add(fase);
+            fase.Etapa = etapa;
         }
 
         /// <summary>
@@ -52,7 +62,10 @@ namespace NucleoDarknet.Core.API
             if (fase == null)
                 throw new ArgumentNullException(nameof(fase));
 
-            _fases[etapa].Add(fase);
+            if (!_fases.ContainsKey(etapa))
+                throw new ArgumentOutOfRangeException(nameof(etapa), $"Etapa {etapa} inválida");
+
+            _fases[etapa].Fases.Add(fase);
             fase.Etapa = etapa;
         }
 
@@ -64,39 +77,59 @@ namespace NucleoDarknet.Core.API
             if (fase == null)
                 throw new ArgumentNullException(nameof(fase));
 
-            var etapaProxima = (EtapaExecutacao)(etapa + 1);
-            if (etapaProxima <= EtapaExecutacao.Salvar)
+            if (!_fases.ContainsKey(etapa))
+                throw new ArgumentOutOfRangeException(nameof(etapa), $"Etapa {etapa} inválida");
+
+            _fases[etapa].PosFases.Add(fase);
+            fase.Etapa = etapa;
+        }
+
+        /// <summary>
+        /// Obtém todas as fases de uma etapa (pre + fases + pos)
+        /// </summary>
+        public IReadOnlyList<FaseProtecao> ObterFases(EtapaExecutacao etapa)
+        {
+            if (!_fases.ContainsKey(etapa))
+                throw new ArgumentOutOfRangeException(nameof(etapa), $"Etapa {etapa} inválida");
+
+            var grupo = _fases[etapa];
+            var todasAsFases = new List<FaseProtecao>();
+            todasAsFases.AddRange(grupo.PreFases);
+            todasAsFases.AddRange(grupo.Fases);
+            todasAsFases.AddRange(grupo.PosFases);
+            return todasAsFases.AsReadOnly();
+        }
+
+        /// <summary>
+        /// Obtém todas as fases de todas as etapas
+        /// </summary>
+        public IEnumerable<FaseProtecao> ObterTodasAsFases()
+        {
+            foreach (var grupo in _fases.Values)
             {
-                _fases[etapaProxima].Add(fase);
-                fase.Etapa = etapaProxima;
+                foreach (var fase in grupo.PreFases)
+                    yield return fase;
+                foreach (var fase in grupo.Fases)
+                    yield return fase;
+                foreach (var fase in grupo.PosFases)
+                    yield return fase;
             }
         }
 
         /// <summary>
-        /// Obtém todas as fases de uma etapa
-        /// </summary>
-        public IReadOnlyList<FaseProtecao> ObterFases(EtapaExecutacao etapa)
-        {
-            return _fases[etapa].AsReadOnly();
-        }
-
-        /// <summary>
-        /// Obtém todas as fases
-        /// </summary>
-        public IEnumerable<FaseProtecao> ObterTodasAsFases()
-        {
-            return _fases.Values.SelectMany(x => x);
-        }
-
-        /// <summary>
-        /// Executa uma etapa específica
+        /// Executa uma etapa específica (pre-fases, depois fases, depois pos-fases)
         /// </summary>
         public void ExecutarEtapa(EtapaExecutacao etapa, IEnumerable<object> alvos)
         {
-            var fases = _fases[etapa];
-            _contexto.Logger.Debug($"Executando etapa: {etapa} ({fases.Count} fases)");
+            if (!_fases.ContainsKey(etapa))
+                throw new ArgumentOutOfRangeException(nameof(etapa), $"Etapa {etapa} inválida");
 
-            foreach (var fase in fases)
+            var grupo = _fases[etapa];
+            var todasAsFases = ObterFases(etapa);
+            _contexto.Logger.Debug($"Executando etapa: {etapa} ({todasAsFases.Count} fases)");
+
+            // Executar na ordem: pre-fases, fases, pos-fases
+            foreach (var fase in todasAsFases)
             {
                 _contexto.VerificarCancelamento();
 
@@ -135,7 +168,14 @@ namespace NucleoDarknet.Core.API
         /// </summary>
         public int ContarFases()
         {
-            return _fases.Values.Sum(x => x.Count);
+            int total = 0;
+            foreach (var grupo in _fases.Values)
+            {
+                total += grupo.PreFases.Count;
+                total += grupo.Fases.Count;
+                total += grupo.PosFases.Count;
+            }
+            return total;
         }
     }
 }

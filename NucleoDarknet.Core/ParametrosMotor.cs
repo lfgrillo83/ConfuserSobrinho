@@ -10,7 +10,7 @@ namespace NucleoDarknet.Core
         /// <summary>
         /// Caminho do arquivo de projeto (.crproj)
         /// </summary>
-        public string CaminhoProjetoConfigurado { get; set; }
+        public string? CaminhoProjetoConfigurado { get; set; }
 
         /// <summary>
         /// Diretório base para buscar arquivos

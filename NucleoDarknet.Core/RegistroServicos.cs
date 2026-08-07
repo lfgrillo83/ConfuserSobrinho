@@ -14,7 +14,7 @@ namespace NucleoDarknet.Core
         /// <summary>
         /// Registra um serviço
         /// </summary>
-        public void RegistrarServico<TInterface>(object implementacao) where TInterface : class
+        public void RegistrarServico<TInterface>(TInterface implementacao) where TInterface : class
         {
             if (implementacao == null)
                 throw new ArgumentNullException(nameof(implementacao));
@@ -33,7 +33,7 @@ namespace NucleoDarknet.Core
         /// <summary>
         /// Obtém um serviço registrado
         /// </summary>
-        public TInterface ObterServico<TInterface>() where TInterface : class
+        public TInterface? ObterServico<TInterface>() where TInterface : class
         {
             var tipoInterface = typeof(TInterface);
             if (_servicos.TryGetValue(tipoInterface, out var servico))

@@ -7,32 +7,32 @@ namespace NucleoDarknet.Core.API
     /// Permite ordenação automática via topologic sort
     /// </summary>
     [AttributeUsage(AttributeTargets.Class, AllowMultiple = true)]
-    public class AtributoDepenciaProtecao : Attribute
+    public class AtributoDependenciaProtecao : Attribute
     {
         /// <summary>
         /// ID da proteção que deve executar ANTES desta
         /// </summary>
-        public string Antes { get; set; }
+        public string? Antes { get; set; }
 
         /// <summary>
         /// ID da proteção que deve executar DEPOIS desta
         /// </summary>
-        public string Depois { get; set; }
+        public string? Depois { get; set; }
 
         /// <summary>
         /// Criar dependência: esta proteção executa ANTES do ID especificado
         /// </summary>
-        public static AtributoDepenciaProtecao AntesDe(string protecaoId)
+        public static AtributoDependenciaProtecao AntesDe(string protecaoId)
         {
-            return new AtributoDepenciaProtecao { Antes = protecaoId };
+            return new AtributoDependenciaProtecao { Antes = protecaoId };
         }
 
         /// <summary>
         /// Criar dependência: esta proteção executa DEPOIS do ID especificado
         /// </summary>
-        public static AtributoDepenciaProtecao DepoisdDe(string protecaoId)
+        public static AtributoDependenciaProtecao DepoisDe(string protecaoId)
         {
-            return new AtributoDepenciaProtecao { Depois = protecaoId };
+            return new AtributoDependenciaProtecao { Depois = protecaoId };
         }
     }
 }

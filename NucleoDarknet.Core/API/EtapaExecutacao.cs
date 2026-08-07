@@ -7,7 +7,7 @@ namespace NucleoDarknet.Core.API
     public enum EtapaExecutacao
     {
         /// <summary>Fase de inspeção (uma vez)</summary>
-        Inspeccao = 0,
+        Inspecao = 0,
 
         /// <summary>Antes do processamento de módulo</summary>
         PreProcessarModulo = 1,

@@ -94,7 +94,7 @@ namespace NucleoDarknet.Tests
         }
 
         [Fact]
-        public void PipelineProtecoes_InserirPreFase_DeveAdicionarEmEtapaAnterior()
+        public void PipelineProtecoes_InserirPreFase_DeveAdicionarEmPreFasesDaEtapa()
         {
             // Arrange
             var contexto = new ContextoExecucao();
@@ -106,12 +106,13 @@ namespace NucleoDarknet.Tests
             pipeline.InserirPreFase(EtapaExecutacao.ProcessarModulo, fase);
 
             // Assert
-            var fasesAntes = pipeline.ObterFases(EtapaExecutacao.PreProcessarModulo);
-            Assert.Contains(fase, fasesAntes);
+            Assert.Equal(1, pipeline.ContarFases());
+            var fasesProcessarModulo = pipeline.ObterFases(EtapaExecutacao.ProcessarModulo);
+            Assert.Contains(fase, fasesProcessarModulo);
         }
 
         [Fact]
-        public void PipelineProtecoes_InserirPosFase_DeveAdicionarEmEtapaProxima()
+        public void PipelineProtecoes_InserirPosFase_DeveAdicionarEmPosFasesDaEtapa()
         {
             // Arrange
             var contexto = new ContextoExecucao();
@@ -123,8 +124,9 @@ namespace NucleoDarknet.Tests
             pipeline.InserirPosFase(EtapaExecutacao.ProcessarModulo, fase);
 
             // Assert
-            var fasesDepois = pipeline.ObterFases(EtapaExecutacao.OtimizarMetodos);
-            Assert.Contains(fase, fasesDepois);
+            Assert.Equal(1, pipeline.ContarFases());
+            var fasesProcessarModulo = pipeline.ObterFases(EtapaExecutacao.ProcessarModulo);
+            Assert.Contains(fase, fasesProcessarModulo);
         }
 
         [Fact]
@@ -136,10 +138,10 @@ namespace NucleoDarknet.Tests
             var protecao = new ProtecaoTeste();
             var fase = new FaseTesteComExecucao(protecao);
 
-            pipeline.InserirFase(EtapaExecutacao.Inspeccao, fase);
+            pipeline.InserirFase(EtapaExecutacao.Inspecao, fase);
 
             // Act
-            pipeline.ExecutarEtapa(EtapaExecutacao.Inspeccao, new List<object>());
+            pipeline.ExecutarEtapa(EtapaExecutacao.Inspecao, new List<object>());
 
             // Assert
             Assert.True(fase.FoiExecutada);
@@ -215,7 +217,7 @@ namespace NucleoDarknet.Tests
         public void EtapaExecutacao_Valores_DeveTermNoveEtapas()
         {
             // Assert - EtapaExecutacao é um enum, não precisa Assert.NotNull
-            Assert.True(Enum.IsDefined(typeof(EtapaExecutacao), EtapaExecutacao.Inspeccao));
+            Assert.True(Enum.IsDefined(typeof(EtapaExecutacao), EtapaExecutacao.Inspecao));
             Assert.True(Enum.IsDefined(typeof(EtapaExecutacao), EtapaExecutacao.ProcessarModulo));
             Assert.True(Enum.IsDefined(typeof(EtapaExecutacao), EtapaExecutacao.Salvar));
         }
@@ -223,10 +225,10 @@ namespace NucleoDarknet.Tests
         // ============ Testes de Atributos ============
 
         [Fact]
-        public void AtributoDepenciaProtecao_AntesDe_DeveDefinirAntes()
+        public void AtributoDependenciaProtecao_AntesDe_DeveDefinirAntes()
         {
             // Act
-            var attr = AtributoDepenciaProtecao.AntesDe("ki.protecao");
+            var attr = AtributoDependenciaProtecao.AntesDe("ki.protecao");
 
             // Assert
             Assert.Equal("ki.protecao", attr.Antes);
@@ -234,10 +236,10 @@ namespace NucleoDarknet.Tests
         }
 
         [Fact]
-        public void AtributoDepenciaProtecao_DepoisdDe_DeveDefinirDepois()
+        public void AtributoDependenciaProtecao_DepoisDe_DeveDefinirDepois()
         {
             // Act
-            var attr = AtributoDepenciaProtecao.DepoisdDe("ki.protecao");
+            var attr = AtributoDependenciaProtecao.DepoisDe("ki.protecao");
 
             // Assert
             Assert.Equal("ki.protecao", attr.Depois);

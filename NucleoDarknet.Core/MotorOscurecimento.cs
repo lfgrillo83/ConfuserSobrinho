@@ -19,39 +19,53 @@ namespace NucleoDarknet.Core
         /// <summary>
         /// Executa o motor com os parâmetros especificados
         /// </summary>
-        public static async Task Executar(ParametrosMotor parametros, CancellationToken? token = null)
+        public static Task Executar(ParametrosMotor parametros, CancellationToken? token = null)
         {
-            if (parametros == null)
-                throw new ArgumentNullException(nameof(parametros));
-
-            var tokenFinal = token ?? new CancellationTokenSource().Token;
-
-            try
+            return Task.Run(() =>
             {
-                var contexto = CriarContextoExecucao(parametros, tokenFinal);
+                if (parametros == null)
+                    throw new ArgumentNullException(nameof(parametros));
 
-                ExibirInformacoes(contexto);
+                var tokenFinal = token ?? CancellationToken.None;
 
-                contexto.Logger.Info("Iniciando oscurecimento de assemblies...");
+                try
+                {
+                    var contexto = CriarContextoExecucao(parametros, tokenFinal);
 
-                // TODO: Implementar fases do pipeline
-                // 1. Carregar assemblies
-                // 2. Aplicar proteções
-                // 3. Escrever assemblies oscurecidos
-                // 4. Salvar em disco
+                    // Verificar cancelamento no início
+                    contexto.VerificarCancelamento();
 
-                contexto.Logger.Info("Oscurecimento concluído com sucesso!");
-                ExibirEstatisticas(contexto);
-            }
-            catch (OperationCanceledException ex)
-            {
-                parametros.Logger?.Aviso($"Operação cancelada: {ex.Message}");
-            }
-            catch (Exception ex)
-            {
-                parametros.Logger?.Erro($"Erro fatal: {ex.Message}");
-                throw;
-            }
+                    ExibirInformacoes(contexto);
+
+                    contexto.Logger.Info("Iniciando oscurecimento de assemblies...");
+
+                    // TODO: Implementar fases do pipeline
+                    // 1. Carregar assemblies
+                    contexto.VerificarCancelamento();
+
+                    // 2. Aplicar proteções
+                    contexto.VerificarCancelamento();
+
+                    // 3. Escrever assemblies oscurecidos
+                    contexto.VerificarCancelamento();
+
+                    // 4. Salvar em disco
+                    contexto.VerificarCancelamento();
+
+                    contexto.Logger.Info("Oscurecimento concluído com sucesso!");
+                    ExibirEstatisticas(contexto);
+                }
+                catch (OperationCanceledException ex)
+                {
+                    parametros.Logger?.Aviso($"Operação cancelada: {ex.Message}");
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    parametros.Logger?.Erro($"Erro fatal: {ex.Message}");
+                    throw;
+                }
+            }, token ?? CancellationToken.None);
         }
 
         /// <summary>
