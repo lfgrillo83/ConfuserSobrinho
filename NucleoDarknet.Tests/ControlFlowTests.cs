@@ -1,5 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using dnlib.DotNet;
+using dnlib.DotNet.Emit;
 using NucleoDarknet.Core;
 using NucleoDarknet.Core.API;
 using NucleoDarknet.Core.Protecoes;
@@ -288,6 +292,266 @@ namespace NucleoDarknet.Tests
             Assert.Equal(1, res1);
             Assert.Equal(0, res2);
             Assert.Equal(1, res3);
+        }
+
+        // ============ Testes de EmissorPredicados (IL real) ============
+
+        /// <summary>
+        /// Interpretador mínimo para o subconjunto de opcodes que o emissor produz.
+        /// Serve para provar que o IL emitido REALMENTE avalia para o
+        /// ResultadoEsperado — verificar apenas o formato das instruções não
+        /// demonstraria correção semântica.
+        /// </summary>
+        private static long AvaliarIL(IEnumerable<Instruction> instrucoes)
+        {
+            var pilha = new Stack<long>();
+
+            foreach (var instrucao in instrucoes)
+            {
+                if (instrucao.IsLdcI4())
+                {
+                    pilha.Push(instrucao.GetLdcI4Value());
+                    continue;
+                }
+
+                switch (instrucao.OpCode.Code)
+                {
+                    case Code.Dup:
+                        pilha.Push(pilha.Peek());
+                        break;
+
+                    case Code.Ceq:
+                        {
+                            long b = pilha.Pop();
+                            long a = pilha.Pop();
+                            pilha.Push(a == b ? 1 : 0);
+                            break;
+                        }
+
+                    case Code.And:
+                        {
+                            long b = pilha.Pop();
+                            long a = pilha.Pop();
+                            pilha.Push(a & b);
+                            break;
+                        }
+
+                    case Code.Conv_I8:
+                        pilha.Push(pilha.Pop());
+                        break;
+
+                    case Code.Conv_I4:
+                        pilha.Push(unchecked((int)pilha.Pop()));
+                        break;
+
+                    default:
+                        throw new NotSupportedException(
+                            $"Opcode não previsto no emissor: {instrucao.OpCode}");
+                }
+            }
+
+            Assert.Single(pilha);
+            return pilha.Pop();
+        }
+
+        [Fact]
+        public void EmissorPredicados_AlwaysTrue_DeveEmitirComparacaoQueAvaliaParaUm()
+        {
+            var manager = new PredicadoOpacoManager();
+            var id = manager.CriarPredicadoVerdadeiro();
+
+            var il = manager.EmitirPredicado(id);
+
+            Assert.Equal(3, il.Count);
+            Assert.Equal(Code.Ceq, il[2].OpCode.Code);
+            Assert.Equal(1, EmissorPredicados.CalcularEfeitoPilha(il));
+            Assert.Equal(1, AvaliarIL(il));
+            Assert.Equal(manager.ObterResultado(id), (int)AvaliarIL(il));
+        }
+
+        [Fact]
+        public void EmissorPredicados_AlwaysFalse_DeveEmitirComparacaoQueAvaliaParaZero()
+        {
+            var manager = new PredicadoOpacoManager();
+            var id = manager.CriarPredicadoFalso();
+
+            var il = manager.EmitirPredicado(id);
+
+            Assert.Equal(3, il.Count);
+            Assert.Equal(Code.Ceq, il[2].OpCode.Code);
+            Assert.Equal(1, EmissorPredicados.CalcularEfeitoPilha(il));
+            Assert.Equal(0, AvaliarIL(il));
+            Assert.Equal(manager.ObterResultado(id), (int)AvaliarIL(il));
+        }
+
+        [Fact]
+        public void EmissorPredicados_Identidade_DeveUsarDupEAvaliarParaUm()
+        {
+            var manager = new PredicadoOpacoManager();
+            var id = manager.CriarPredicadoIdentidade(42);
+
+            var il = manager.EmitirPredicado(id);
+
+            // dup em vez de dois ldarg: independente da assinatura do método
+            Assert.Contains(il, i => i.OpCode.Code == Code.Dup);
+            Assert.DoesNotContain(il, i => i.OpCode.Code == Code.Ldarg_0);
+            Assert.Equal(1, EmissorPredicados.CalcularEfeitoPilha(il));
+            Assert.Equal(1, AvaliarIL(il));
+        }
+
+        [Fact]
+        public void EmissorPredicados_ArrayComparacao_DeveRefletirIgualdadeEDiferenca()
+        {
+            var manager = new PredicadoOpacoManager();
+
+            var iguais = manager.CriarPredicadoArrayComparacao(
+                new[] { 1, 2, 3 }, new[] { 1, 2, 3 });
+            var diferentes = manager.CriarPredicadoArrayComparacao(
+                new[] { 1, 2, 3 }, new[] { 1, 2, 9 });
+            var tamanhosDistintos = manager.CriarPredicadoArrayComparacao(
+                new[] { 1, 2 }, new[] { 1, 2, 3 });
+
+            var ilIguais = manager.EmitirPredicado(iguais);
+            var ilDiferentes = manager.EmitirPredicado(diferentes);
+            var ilTamanhos = manager.EmitirPredicado(tamanhosDistintos);
+
+            // O IL emitido precisa concordar com o resultado registrado
+            Assert.Equal(manager.ObterResultado(iguais), (int)AvaliarIL(ilIguais));
+            Assert.Equal(manager.ObterResultado(diferentes), (int)AvaliarIL(ilDiferentes));
+            Assert.Equal(manager.ObterResultado(tamanhosDistintos), (int)AvaliarIL(ilTamanhos));
+
+            Assert.Equal(1, AvaliarIL(ilIguais));
+            Assert.Equal(0, AvaliarIL(ilDiferentes));
+            Assert.Equal(0, AvaliarIL(ilTamanhos));
+
+            // Contrato de pilha vale mesmo com a cadeia desenrolada
+            Assert.Equal(1, EmissorPredicados.CalcularEfeitoPilha(ilIguais));
+            Assert.Equal(1, EmissorPredicados.CalcularEfeitoPilha(ilDiferentes));
+        }
+
+        [Fact]
+        public void EmissorPredicados_ConversaoTipo_DeveAvaliarParaUm()
+        {
+            var manager = new PredicadoOpacoManager();
+            var id = manager.CriarPredicadoConversaoTipo(7);
+
+            var il = manager.EmitirPredicado(id);
+
+            Assert.Contains(il, i => i.OpCode.Code == Code.Conv_I8);
+            Assert.Contains(il, i => i.OpCode.Code == Code.Conv_I4);
+            Assert.Equal(1, EmissorPredicados.CalcularEfeitoPilha(il));
+            Assert.Equal(1, AvaliarIL(il));
+        }
+
+        [Fact]
+        public void EmissorPredicados_TodosOsTipos_DeveDeixarExatamenteUmValorNaPilha()
+        {
+            // Contrato item 1: efeito líquido +1 para QUALQUER tipo de predicado.
+            // É o que permite encadear brtrue/brfalse logo em seguida.
+            var manager = new PredicadoOpacoManager();
+            var ids = new[]
+            {
+                manager.CriarPredicadoVerdadeiro(),
+                manager.CriarPredicadoFalso(),
+                manager.CriarPredicadoIdentidade(13),
+                manager.CriarPredicadoArrayComparacao(new[] { 4, 5 }, new[] { 4, 5 }),
+                manager.CriarPredicadoConversaoTipo(99)
+            };
+
+            foreach (var id in ids)
+            {
+                var il = manager.EmitirPredicado(id);
+                Assert.True(il.Count > 0, $"Predicado '{id}' não emitiu instruções");
+                Assert.Equal(1, EmissorPredicados.CalcularEfeitoPilha(il));
+
+                // Contrato item 2: nada dependente do contexto do método
+                Assert.DoesNotContain(il, i => i.OpCode.Code == Code.Ldarg_0);
+                Assert.DoesNotContain(il, i => i.OpCode.Code == Code.Ldloc_0);
+            }
+        }
+
+        [Fact]
+        public void EmissorPredicados_IdNaoRegistrado_DeveLancarArgumentException()
+        {
+            var manager = new PredicadoOpacoManager();
+
+            Assert.Throws<ArgumentException>(() => manager.EmitirPredicado("nao_existe"));
+        }
+
+        [Fact]
+        public void EmissorPredicados_ILInjetadoEmMetodosReais_DeveSobreviverAoRoundTrip()
+        {
+            // Prova de fogo: o IL emitido é inserido em TODOS os métodos reais de
+            // um assembly, que é então gravado, recarregado e revalidado. IL
+            // inválido falharia no Write() ou na redecodificação.
+            var temp = Path.Combine(Path.GetTempPath(), $"CF_RT_{Guid.NewGuid():N}");
+            Directory.CreateDirectory(temp);
+
+            try
+            {
+                var modulo = ModuleDefMD.Load(
+                    typeof(MotorOscurecimento).Assembly.Location,
+                    new ModuleContext(new AssemblyResolver()));
+
+                var manager = new PredicadoOpacoManager();
+                var ids = new[]
+                {
+                    manager.CriarPredicadoVerdadeiro(),
+                    manager.CriarPredicadoFalso(),
+                    manager.CriarPredicadoIdentidade(42),
+                    manager.CriarPredicadoArrayComparacao(new[] { 1, 2, 3 }, new[] { 1, 2, 3 }),
+                    manager.CriarPredicadoConversaoTipo(7)
+                };
+
+                int injetados = 0;
+                foreach (var tipo in modulo.GetTypes())
+                {
+                    foreach (var metodo in tipo.Methods)
+                    {
+                        if (!metodo.HasBody || metodo.Body.Instructions.Count == 0)
+                            continue;
+
+                        var il = manager.EmitirPredicado(ids[injetados % ids.Length]);
+
+                        // Insere no início e descarta o valor com pop:
+                        // semanticamente neutro, mas exercita o IL de verdade.
+                        int pos = 0;
+                        foreach (var instrucao in il)
+                            metodo.Body.Instructions.Insert(pos++, instrucao);
+                        metodo.Body.Instructions.Insert(pos, Instruction.Create(OpCodes.Pop));
+
+                        injetados++;
+                    }
+                }
+
+                var saida = Path.Combine(temp, "injetado.dll");
+                modulo.Write(saida);
+                modulo.Dispose();
+
+                var resultado = ValidadorRoundTrip.Validar(saida);
+                var baseline = ValidadorRoundTrip.Validar(
+                    typeof(MotorOscurecimento).Assembly.Location);
+
+                Assert.True(injetados > 0, "Nenhum método recebeu injeção");
+                Assert.True(resultado.Valido,
+                    $"IL injetado não sobreviveu ao round-trip ({injetados} métodos): " +
+                    string.Join(" | ", resultado.Erros.Take(5)));
+                Assert.True(resultado.CorposDecodificados > 0);
+
+                // Torna o teste falsificável: se a injeção não tivesse acontecido,
+                // a contagem de instruções seria idêntica à do assembly original.
+                // Cada injeção acrescenta no mínimo 4 instruções (3 do predicado + pop).
+                Assert.True(
+                    resultado.InstrucoesDecodificadas >= baseline.InstrucoesDecodificadas + (injetados * 4),
+                    $"Injeção não refletida no assembly gravado: " +
+                    $"original={baseline.InstrucoesDecodificadas} " +
+                    $"gravado={resultado.InstrucoesDecodificadas} " +
+                    $"metodos_injetados={injetados}");
+            }
+            finally
+            {
+                try { Directory.Delete(temp, true); } catch { }
+            }
         }
     }
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using dnlib.DotNet.Emit;
 
 namespace NucleoDarknet.Core.Protecoes
 {
@@ -52,6 +53,7 @@ namespace NucleoDarknet.Core.Protecoes
 
         private readonly Dictionary<string, DefinicaoPredicado> _predicados =
             new Dictionary<string, DefinicaoPredicado>();
+        private readonly EmissorPredicados _emissor = new EmissorPredicados();
         private int _contadorPredicados = 0;
 
         /// <summary>
@@ -115,6 +117,40 @@ namespace NucleoDarknet.Core.Protecoes
             };
             _predicados[id] = predicado;
             return id;
+        }
+
+        /// <summary>
+        /// Cria um predicado baseado em conversão de tipo ((int)(long)x == x)
+        /// </summary>
+        public string CriarPredicadoConversaoTipo(int valor)
+        {
+            var id = $"pred_cast_{_contadorPredicados++}_{valor}";
+            var predicado = new DefinicaoPredicado(id, TipoPredicado.TypeCasting, 1)
+            {
+                Valor1 = valor,
+                Valor2 = valor
+            };
+            _predicados[id] = predicado;
+            return id;
+        }
+
+        /// <summary>
+        /// Emissor responsável por converter predicados registrados em IL real
+        /// </summary>
+        public EmissorPredicados ObterEmissor() => _emissor;
+
+        /// <summary>
+        /// Emite as instruções IL de um predicado previamente registrado.
+        /// O IL resultante deixa um int32 (0 ou 1) no topo da pilha.
+        /// </summary>
+        /// <exception cref="ArgumentException">id não registrado</exception>
+        public IList<Instruction> EmitirPredicado(string id)
+        {
+            var definicao = ObterPredicado(id);
+            if (definicao == null)
+                throw new ArgumentException($"Predicado não registrado: '{id}'", nameof(id));
+
+            return _emissor.Emitir(definicao);
         }
 
         /// <summary>
