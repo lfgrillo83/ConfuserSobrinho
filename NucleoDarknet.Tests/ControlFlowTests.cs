@@ -553,5 +553,196 @@ namespace NucleoDarknet.Tests
                 try { Directory.Delete(temp, true); } catch { }
             }
         }
+
+        // ============ Testes de FaseJunkCodeInjection ============
+
+        [Fact]
+        public void FaseJunkCodeInjection_InjetarCodigoMorto_DeveIncrementarContadorInstrucoes()
+        {
+            // Arrange
+            var protecao = new ControlFlowProtecao();
+            protecao.ConfigurarInjeccaoJunk(true);
+            var contexto = new ContextoExecucao();
+            protecao.Inicializar(contexto);
+
+            // Carregar assembly fixture
+            var modulo = ModuleDefMD.Load(
+                typeof(MotorOscurecimento).Assembly.Location,
+                new ModuleContext(new AssemblyResolver()));
+
+            var metodo = modulo.GetTypes()
+                .SelectMany(t => t.Methods)
+                .FirstOrDefault(m => m.HasBody && m.Body.Instructions.Count > 0);
+
+            Assert.NotNull(metodo);
+            if (metodo == null) return;
+            var contadorOriginal = metodo.Body.Instructions.Count;
+
+            // Act
+            var pipeline = new PipelineProtecoes(contexto);
+            protecao.ConfigurarPipeline(pipeline);
+
+            var parametros = new ParametrosProtecao { Alvos = new List<object> { metodo } };
+            var fase = new FaseJunkCodeInjection(protecao, protecao.ObterPredicados(), true);
+            fase.Executar(contexto, parametros);
+
+            // Assert
+            Assert.True(metodo.Body.Instructions.Count > contadorOriginal,
+                $"Instruções não foram injetadas: antes={contadorOriginal}, depois={metodo.Body.Instructions.Count}");
+        }
+
+        [Fact]
+        public void FaseJunkCodeInjection_CriarPredicadosFalsos_DeveRegistrarNoManager()
+        {
+            // Arrange
+            var protecao = new ControlFlowProtecao();
+            protecao.ConfigurarInjeccaoJunk(true);
+            var contexto = new ContextoExecucao();
+            protecao.Inicializar(contexto);
+
+            var modulo = ModuleDefMD.Load(
+                typeof(MotorOscurecimento).Assembly.Location,
+                new ModuleContext(new AssemblyResolver()));
+
+            var metodo = modulo.GetTypes()
+                .SelectMany(t => t.Methods)
+                .FirstOrDefault(m => m.HasBody && m.Body.Instructions.Count > 0);
+
+            Assert.NotNull(metodo);
+            if (metodo == null) return;
+
+            var manager = protecao.ObterPredicados();
+            var contadorAntes = manager.ContarPredicados();
+
+            // Act
+            var pipeline = new PipelineProtecoes(contexto);
+            protecao.ConfigurarPipeline(pipeline);
+
+            var parametros = new ParametrosProtecao { Alvos = new List<object> { metodo } };
+            var fase = new FaseJunkCodeInjection(protecao, manager, true);
+            fase.Executar(contexto, parametros);
+
+            // Assert
+            var contadorDepois = manager.ContarPredicados();
+            Assert.True(contadorDepois > contadorAntes,
+                $"Nenhum predicado foi criado: antes={contadorAntes}, depois={contadorDepois}");
+
+            // Validar que todos são predicados falsos
+            var novospredicados = manager.ObterTodos()
+                .Skip(contadorAntes)
+                .ToList();
+            Assert.All(novospredicados, p =>
+                Assert.Equal(PredicadoOpacoManager.TipoPredicado.AlwaysFalse, p.Tipo));
+        }
+
+        [Fact]
+        public void FaseJunkCodeInjection_RoundTrip_DeveManterIntegridade()
+        {
+            // Arrange
+            var temp = Path.Combine(Path.GetTempPath(), $"JunkRT_{Guid.NewGuid():N}");
+            Directory.CreateDirectory(temp);
+
+            try
+            {
+                var modulo = ModuleDefMD.Load(
+                    typeof(MotorOscurecimento).Assembly.Location,
+                    new ModuleContext(new AssemblyResolver()));
+
+                var protecao = new ControlFlowProtecao();
+                protecao.ConfigurarInjeccaoJunk(true);
+                var contexto = new ContextoExecucao();
+                protecao.Inicializar(contexto);
+
+                var metodosAlvo = modulo.GetTypes()
+                    .SelectMany(t => t.Methods)
+                    .Where(m => m.HasBody && m.Body.Instructions.Count > 0)
+                    .Take(10)
+                    .ToList();
+
+                // Act
+                var pipeline = new PipelineProtecoes(contexto);
+                protecao.ConfigurarPipeline(pipeline);
+
+                var parametros = new ParametrosProtecao { Alvos = metodosAlvo.Cast<object>().ToList() };
+                var fase = new FaseJunkCodeInjection(protecao, protecao.ObterPredicados(), true);
+                fase.Executar(contexto, parametros);
+
+                var saida = Path.Combine(temp, "injetado.dll");
+                modulo.Write(saida);
+                modulo.Dispose();
+
+                // Assert - recarregar e validar
+                var resultado = ValidadorRoundTrip.Validar(saida);
+                Assert.True(resultado.Valido,
+                    $"IL injetado não sobreviveu ao round-trip: " +
+                    string.Join(" | ", resultado.Erros.Take(5)));
+            }
+            finally
+            {
+                try { Directory.Delete(temp, true); } catch { }
+            }
+        }
+
+        [Fact]
+        public void FaseJunkCodeInjection_IntegracaoComPipeline_DeveExecutarSemException()
+        {
+            // Arrange
+            var protecao = new ControlFlowProtecao();
+            protecao.ConfigurarInjeccaoJunk(true);
+            var contexto = new ContextoExecucao();
+            var pipeline = new PipelineProtecoes(contexto);
+
+            // Act
+            protecao.Inicializar(contexto);
+            protecao.ConfigurarPipeline(pipeline);
+
+            var modulo = ModuleDefMD.Load(
+                typeof(MotorOscurecimento).Assembly.Location,
+                new ModuleContext(new AssemblyResolver()));
+
+            var alvos = modulo.GetTypes()
+                .SelectMany(t => t.Methods)
+                .Where(m => m.HasBody && m.Body.Instructions.Count > 0)
+                .Take(5)
+                .Cast<object>()
+                .ToList();
+
+            // Assert - não deve lançar exceção
+            pipeline.ExecutarEtapa(EtapaExecutacao.OtimizarMetodos, alvos);
+        }
+
+        [Fact]
+        public void FaseJunkCodeInjection_Desabilitada_NaoDeveInjetar()
+        {
+            // Arrange
+            var protecao = new ControlFlowProtecao();
+            protecao.ConfigurarInjeccaoJunk(false); // Desabilitar injeção
+            var contexto = new ContextoExecucao();
+            protecao.Inicializar(contexto);
+
+            var modulo = ModuleDefMD.Load(
+                typeof(MotorOscurecimento).Assembly.Location,
+                new ModuleContext(new AssemblyResolver()));
+
+            var metodo = modulo.GetTypes()
+                .SelectMany(t => t.Methods)
+                .FirstOrDefault(m => m.HasBody && m.Body.Instructions.Count > 0);
+
+            Assert.NotNull(metodo);
+            if (metodo == null) return;
+            var contadorOriginal = metodo.Body.Instructions.Count;
+
+            // Act
+            var pipeline = new PipelineProtecoes(contexto);
+            protecao.ConfigurarPipeline(pipeline);
+
+            var parametros = new ParametrosProtecao { Alvos = new List<object> { metodo } };
+            var fase = new FaseJunkCodeInjection(protecao, protecao.ObterPredicados(), false);
+            fase.Executar(contexto, parametros);
+
+            // Assert
+            var contadorDepois = metodo.Body.Instructions.Count;
+            Assert.Equal(contadorOriginal, contadorDepois);
+        }
     }
 }
