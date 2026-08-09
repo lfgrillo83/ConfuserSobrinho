@@ -29,40 +29,220 @@ namespace NucleoDarknet.Core.Protecoes
                 return;
 
             int processados = 0;
+            int switchesTransformados = 0;
+
             foreach (var alvo in parametros.Alvos)
             {
                 if (alvo is MethodDef metodoDef)
                 {
                     contexto.VerificarCancelamento();
 
-                    // Placeholder: será implementado em Semana 5
-                    // Aqui seria: analisar IL, encontrar switch, transformar em jumps
+                    var switches = AnalisarSwitchStatements(metodoDef);
+
+                    // Iterar de trás para frente para evitar problemas de índice
+                    for (int i = switches.Count - 1; i >= 0; i--)
+                    {
+                        TransformarSwitch(metodoDef, switches[i]);
+                        switchesTransformados++;
+                    }
 
                     processados++;
                 }
             }
 
-            contexto.Logger.Debug($"Fase {Nome}: {processados} métodos analisados");
+            contexto.Logger.Debug($"Fase {Nome}: {processados} métodos analisados, " +
+                $"{switchesTransformados} switches transformados");
+        }
+
+        /// <summary>
+        /// Classe privada para armazenar informações sobre um switch statement
+        /// </summary>
+        private class SwitchAnalysis
+        {
+            public Instruction? SwitchInstruction { get; set; }
+            public Instruction? SwitchValue { get; set; }
+            public IList<Instruction>? Targets { get; set; }
+            public int StartIndex { get; set; }
         }
 
         /// <summary>
         /// Analisa um método em busca de switch statements
+        /// Retorna lista de análises de switch encontrados
         /// </summary>
-        private void AnalisarSwitchStatements(MethodDef metodo)
+        private List<SwitchAnalysis> AnalisarSwitchStatements(MethodDef metodo)
         {
+            var resultado = new List<SwitchAnalysis>();
+
             if (metodo.Body?.Instructions == null)
+                return resultado;
+
+            var instructions = metodo.Body.Instructions;
+
+            // Procurar por instruções switch
+            for (int i = 0; i < instructions.Count; i++)
+            {
+                var instrucao = instructions[i];
+
+                // Detectar switch: OpCodes.Switch
+                if (instrucao.OpCode.Code == dnlib.DotNet.Emit.Code.Switch)
+                {
+                    // Validações básicas
+                    var switchTargets = instrucao.Operand as IList<Instruction>;
+                    if (switchTargets == null || switchTargets.Count < 2)
+                        continue;
+
+                    // Validar que não há exception handlers cruzando o switch
+                    if (metodo.Body.HasExceptionHandlers)
+                    {
+                        bool cruzaHandler = false;
+                        foreach (var handler in metodo.Body.ExceptionHandlers)
+                        {
+                            // Simplificado: evitar switches dentro de handlers
+                            var startIdx = instructions.IndexOf(handler.TryStart);
+                            var endIdx = instructions.IndexOf(handler.TryEnd);
+                            if (startIdx <= i && i < endIdx)
+                            {
+                                cruzaHandler = true;
+                                break;
+                            }
+                        }
+                        if (cruzaHandler)
+                            continue;
+                    }
+
+                    // Obter instrução anterior (deve ser o valor testado)
+                    Instruction? switchValue = null;
+                    if (i > 0)
+                    {
+                        switchValue = instructions[i - 1];
+                    }
+
+                    resultado.Add(new SwitchAnalysis
+                    {
+                        SwitchInstruction = instrucao,
+                        SwitchValue = switchValue,
+                        Targets = switchTargets,
+                        StartIndex = i
+                    });
+                }
+            }
+
+            return resultado;
+        }
+
+        /// <summary>
+        /// Transforma um switch em série de comparações e jumps
+        /// </summary>
+        private void TransformarSwitch(MethodDef metodo, SwitchAnalysis analise)
+        {
+            if (analise.SwitchInstruction == null || analise.Targets == null)
                 return;
 
-            // Placeholder: implementar em Semana 5
-            // Padrão IL de switch:
-            // - ldarg.0 (carregar valor a fazer match)
-            // - switch(label1, label2, label3)
-            // - ... (fallthrough)
-            //
-            // Transformação:
-            // - Converter em série de if/else com predicados opacos
-            // - Usar jumps indiretos via tabelas
-            // - Adicionar dead code entre branches
+            var instructions = metodo.Body.Instructions;
+            var switchIdx = instructions.IndexOf(analise.SwitchInstruction);
+
+            if (switchIdx < 0)
+                return;
+
+            // Criar lista de novas instruções
+            var novasInstrucoes = new List<Instruction>();
+
+            // Copiar tudo antes do switch
+            for (int i = 0; i < switchIdx; i++)
+            {
+                novasInstrucoes.Add(instructions[i]);
+            }
+
+            int offsetInsercao = switchIdx;
+
+            // Para cada case (exceto o default)
+            for (int caseIdx = 0; caseIdx < analise.Targets.Count; caseIdx++)
+            {
+                var caseTarget = analise.Targets[caseIdx];
+
+                // Copiar instrução que carrega o valor para teste
+                if (analise.SwitchValue != null)
+                {
+                    var copiadaValor = CopiarInstrucao(analise.SwitchValue);
+                    novasInstrucoes.Insert(offsetInsercao++, copiadaValor);
+                }
+
+                // ldc.i4 <case_value>
+                novasInstrucoes.Insert(offsetInsercao++,
+                    Instruction.Create(OpCodes.Ldc_I4, caseIdx));
+
+                // ceq (comparação)
+                novasInstrucoes.Insert(offsetInsercao++,
+                    Instruction.Create(OpCodes.Ceq));
+
+                // Se não é o último case, criar label para próximo teste
+                if (caseIdx < analise.Targets.Count - 1)
+                {
+                    // brfalse <next_test> — pula para próximo teste se não casou
+                    // A label será a próxima instrução de cópia de valor
+                    var nextLabel = new Instruction(OpCodes.Nop);
+                    novasInstrucoes.Insert(offsetInsercao++,
+                        Instruction.Create(OpCodes.Brfalse_S, nextLabel));
+
+                    // br <case_target>
+                    novasInstrucoes.Insert(offsetInsercao++,
+                        Instruction.Create(OpCodes.Br_S, caseTarget));
+
+                    // Marcador para próximo teste
+                    novasInstrucoes.Insert(offsetInsercao++, nextLabel);
+                }
+                else
+                {
+                    // Último case: brtrue <target>, caso contrário cai no fallthrough
+                    novasInstrucoes.Insert(offsetInsercao++,
+                        Instruction.Create(OpCodes.Brtrue_S, caseTarget));
+                }
+            }
+
+            // Copiar tudo após o switch original
+            for (int i = switchIdx + 1; i < instructions.Count; i++)
+            {
+                novasInstrucoes.Add(instructions[i]);
+            }
+
+            // Atualizar instruções do método
+            instructions.Clear();
+            foreach (var inst in novasInstrucoes)
+            {
+                instructions.Add(inst);
+            }
+
+            // Simplificar e otimizar branches
+            metodo.Body.SimplifyBranches();
+            metodo.Body.OptimizeBranches();
+        }
+
+        /// <summary>
+        /// Copia uma instrução para reutilização
+        /// Cria uma nova instrução com mesma semântica
+        /// </summary>
+        private Instruction CopiarInstrucao(Instruction instrucao)
+        {
+            if (instrucao.Operand == null)
+            {
+                return Instruction.Create(instrucao.OpCode);
+            }
+
+            // Para operandos simples (números, strings)
+            if (instrucao.Operand is int intVal)
+                return Instruction.Create(instrucao.OpCode, intVal);
+            if (instrucao.Operand is long longVal)
+                return Instruction.Create(instrucao.OpCode, longVal);
+            if (instrucao.Operand is float floatVal)
+                return Instruction.Create(instrucao.OpCode, floatVal);
+            if (instrucao.Operand is double doubleVal)
+                return Instruction.Create(instrucao.OpCode, doubleVal);
+            if (instrucao.Operand is string strVal)
+                return Instruction.Create(instrucao.OpCode, strVal);
+
+            // Para operandos complexos (métodos, tipos, fields, etc),
+            // apenas retornar a mesma instrução (reutilização)
+            return instrucao;
         }
     }
 

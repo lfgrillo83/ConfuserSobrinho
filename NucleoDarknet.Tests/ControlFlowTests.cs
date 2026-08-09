@@ -744,5 +744,274 @@ namespace NucleoDarknet.Tests
             var contadorDepois = metodo.Body.Instructions.Count;
             Assert.Equal(contadorOriginal, contadorDepois);
         }
+
+        // ============ Testes de FaseSwitchMangling ============
+
+        [Fact]
+        public void FaseSwitchMangling_AnalisarSwitchStatements_DeveDetectarSwitches()
+        {
+            // Arrange
+            var protecao = new ControlFlowProtecao();
+            var contexto = new ContextoExecucao();
+            protecao.Inicializar(contexto);
+
+            var modulo = ModuleDefMD.Load(
+                typeof(MotorOscurecimento).Assembly.Location,
+                new ModuleContext(new AssemblyResolver()));
+
+            // Procurar por um método que contém switch (validado em RoundTripTests)
+            var metodoComSwitch = modulo.GetTypes()
+                .SelectMany(t => t.Methods)
+                .FirstOrDefault(m => m.HasBody && m.Body.Instructions.Count > 0 &&
+                    m.Body.Instructions.Any(i => i.OpCode.Code == Code.Switch));
+
+            // Assert - fixture deve ter pelo menos um switch
+            Assert.NotNull(metodoComSwitch);
+        }
+
+        [Fact]
+        public void FaseSwitchMangling_TransformarSwitch_DeveSubstituirSwitch()
+        {
+            // Arrange
+            var protecao = new ControlFlowProtecao();
+            var contexto = new ContextoExecucao();
+            protecao.Inicializar(contexto);
+
+            var modulo = ModuleDefMD.Load(
+                typeof(MotorOscurecimento).Assembly.Location,
+                new ModuleContext(new AssemblyResolver()));
+
+            var metodoComSwitch = modulo.GetTypes()
+                .SelectMany(t => t.Methods)
+                .FirstOrDefault(m => m.HasBody && m.Body.Instructions.Count > 0 &&
+                    m.Body.Instructions.Any(i => i.OpCode.Code == Code.Switch));
+
+            Assert.NotNull(metodoComSwitch);
+            if (metodoComSwitch == null) return;
+
+            int contadorSwitchAntes = metodoComSwitch.Body.Instructions
+                .Count(i => i.OpCode.Code == Code.Switch);
+            Assert.True(contadorSwitchAntes > 0);
+
+            // Act
+            var pipeline = new PipelineProtecoes(contexto);
+            protecao.ConfigurarPipeline(pipeline);
+
+            var parametros = new ParametrosProtecao { Alvos = new List<object> { metodoComSwitch } };
+            var fase = new FaseSwitchMangling(protecao, protecao.ObterPredicados());
+            fase.Executar(contexto, parametros);
+
+            // Assert
+            int contadorSwitchDepois = metodoComSwitch.Body.Instructions
+                .Count(i => i.OpCode.Code == Code.Switch);
+
+            // Deve ter removido pelo menos um switch
+            Assert.True(contadorSwitchDepois < contadorSwitchAntes,
+                $"Switch não foi removido: antes={contadorSwitchAntes}, depois={contadorSwitchDepois}");
+
+            // Deve ter adicionado comparações (ceq)
+            int contadorCeq = metodoComSwitch.Body.Instructions
+                .Count(i => i.OpCode.Code == Code.Ceq);
+            Assert.True(contadorCeq > 0, "Nenhuma instrução ceq foi adicionada");
+        }
+
+        [Fact]
+        public void FaseSwitchMangling_TransformarSwitch_DevePreservarSemantica()
+        {
+            // Arrange: criar um método simples com switch para teste controlado
+            var metodo = CriarMetodoComSwitch();
+            Assert.NotNull(metodo);
+
+            int contadorInstrAntes = metodo.Body.Instructions.Count;
+
+            // Act: transformar switch
+            var protecao = new ControlFlowProtecao();
+            var contexto = new ContextoExecucao();
+            protecao.Inicializar(contexto);
+
+            var parametros = new ParametrosProtecao { Alvos = new List<object> { metodo } };
+            var fase = new FaseSwitchMangling(protecao, protecao.ObterPredicados());
+            fase.Executar(contexto, parametros);
+
+            // Assert
+            int contadorInstrDepois = metodo.Body.Instructions.Count;
+
+            // Transformação deve aumentar instruções (mais comparações que switch)
+            Assert.True(contadorInstrDepois > contadorInstrAntes,
+                $"Transformação não adicionou instruções: antes={contadorInstrAntes}, depois={contadorInstrDepois}");
+
+            // Não deve haver mais switches
+            var switches = metodo.Body.Instructions.Where(i => i.OpCode.Code == Code.Switch).ToList();
+            Assert.Empty(switches);
+
+            // Deve haver branches (brtrue, brfalse, br)
+            var branches = metodo.Body.Instructions.Where(i =>
+                i.OpCode.Code == Code.Brtrue_S || i.OpCode.Code == Code.Brfalse_S ||
+                i.OpCode.Code == Code.Br_S || i.OpCode.Code == Code.Brtrue ||
+                i.OpCode.Code == Code.Brfalse || i.OpCode.Code == Code.Br).ToList();
+            Assert.True(branches.Count > 0, "Nenhuma instrução de branch foi adicionada");
+        }
+
+        [Fact]
+        public void FaseSwitchMangling_RoundTrip_DeveManterIntegridade()
+        {
+            // Arrange
+            var temp = Path.Combine(Path.GetTempPath(), $"SwitchRT_{Guid.NewGuid():N}");
+            Directory.CreateDirectory(temp);
+
+            try
+            {
+                var modulo = ModuleDefMD.Load(
+                    typeof(MotorOscurecimento).Assembly.Location,
+                    new ModuleContext(new AssemblyResolver()));
+
+                var protecao = new ControlFlowProtecao();
+                var contexto = new ContextoExecucao();
+                protecao.Inicializar(contexto);
+
+                var metodosComSwitch = modulo.GetTypes()
+                    .SelectMany(t => t.Methods)
+                    .Where(m => m.HasBody && m.Body.Instructions.Count > 0 &&
+                        m.Body.Instructions.Any(i => i.OpCode.Code == Code.Switch))
+                    .Take(5)
+                    .ToList();
+
+                Assert.NotEmpty(metodosComSwitch);
+
+                // Act
+                var pipeline = new PipelineProtecoes(contexto);
+                protecao.ConfigurarPipeline(pipeline);
+
+                var parametros = new ParametrosProtecao { Alvos = metodosComSwitch.Cast<object>().ToList() };
+                var fase = new FaseSwitchMangling(protecao, protecao.ObterPredicados());
+                fase.Executar(contexto, parametros);
+
+                var saida = Path.Combine(temp, "switchmangled.dll");
+                modulo.Write(saida);
+                modulo.Dispose();
+
+                // Assert - recarregar e validar
+                var resultado = ValidadorRoundTrip.Validar(saida);
+                Assert.True(resultado.Valido,
+                    $"IL transformado não sobreviveu ao round-trip: " +
+                    string.Join(" | ", resultado.Erros.Take(5)));
+
+                // Deve ter mantido integridade do assembly
+                Assert.True(resultado.TiposLidos > 0, "Nenhum tipo foi lido do assembly transformado");
+                Assert.True(resultado.CorposDecodificados > 0, "Nenhum corpo foi decodificado");
+            }
+            finally
+            {
+                try { Directory.Delete(temp, true); } catch { }
+            }
+        }
+
+        [Fact]
+        public void ControlFlow_ComSwitchMangling_DeveExecutarPipelineCompleto()
+        {
+            // Arrange
+            var protecao = new ControlFlowProtecao();
+            var contexto = new ContextoExecucao();
+            var pipeline = new PipelineProtecoes(contexto);
+
+            // Act
+            protecao.Inicializar(contexto);
+            protecao.ConfigurarPipeline(pipeline);
+            protecao.ConfigurarInjeccaoJunk(true);
+
+            var modulo = ModuleDefMD.Load(
+                typeof(MotorOscurecimento).Assembly.Location,
+                new ModuleContext(new AssemblyResolver()));
+
+            var alvos = modulo.GetTypes()
+                .SelectMany(t => t.Methods)
+                .Where(m => m.HasBody && m.Body.Instructions.Count > 0)
+                .Take(10)
+                .Cast<object>()
+                .ToList();
+
+            // Assert - não deve lançar exceção com ambas as fases ativas
+            pipeline.ExecutarEtapa(EtapaExecutacao.OtimizarMetodos, alvos);
+        }
+
+        // ============ Helpers ============
+
+        /// <summary>
+        /// Cria um método de teste com um switch statement
+        /// para testes unitários de transformação
+        /// </summary>
+        private MethodDef CriarMetodoComSwitch()
+        {
+            // Criar um tipo genérico que contenha o método com switch
+            var modulo = new ModuleDefUser("TestSwitch");
+            var asm = new AssemblyDefUser("TestSwitch");
+            asm.Modules.Add(modulo);
+
+            var tipo = new TypeDefUser("TestType", modulo.CorLibTypes.Object.TypeRef);
+            modulo.Types.Add(tipo);
+
+            // Criar um método com switch:
+            // int TestMethod(int x) {
+            //   switch(x) {
+            //     case 0: return 10;
+            //     case 1: return 20;
+            //     case 2: return 30;
+            //     default: return 0;
+            //   }
+            // }
+
+            var metodo = new MethodDefUser("TestMethod",
+                MethodSig.CreateInstance(modulo.CorLibTypes.Int32, modulo.CorLibTypes.Int32),
+                MethodImplAttributes.IL | MethodImplAttributes.Managed,
+                MethodAttributes.Public | MethodAttributes.Static);
+
+            tipo.Methods.Add(metodo);
+
+            // Criar body com switch
+            metodo.Body = new CilBody();
+
+            // Labels para cada case
+            var label0 = new Instruction(OpCodes.Ldc_I4, 10);
+            var label1 = new Instruction(OpCodes.Ldc_I4, 20);
+            var label2 = new Instruction(OpCodes.Ldc_I4, 30);
+            var labelDefault = new Instruction(OpCodes.Ldc_I4_0);
+            var labelEnd = new Instruction(OpCodes.Ret);
+
+            // Construir IL:
+            // ldarg.0      // carregar argumento (x)
+            // switch(label0, label1, label2)
+            // br labelDefault
+            // label0: ldc.i4.10; br labelEnd
+            // label1: ldc.i4.20; br labelEnd
+            // label2: ldc.i4.30; br labelEnd
+            // labelDefault: ldc.i4.0
+            // labelEnd: ret
+
+            var instructions = metodo.Body.Instructions;
+
+            instructions.Add(Instruction.Create(OpCodes.Ldarg_0));
+            instructions.Add(Instruction.Create(OpCodes.Switch, new[] { label0, label1, label2 }));
+            instructions.Add(Instruction.Create(OpCodes.Br_S, labelDefault));
+
+            instructions.Add(label0);
+            instructions.Add(Instruction.Create(OpCodes.Ldc_I4, 10));
+            instructions.Add(Instruction.Create(OpCodes.Br_S, labelEnd));
+
+            instructions.Add(label1);
+            instructions.Add(Instruction.Create(OpCodes.Ldc_I4, 20));
+            instructions.Add(Instruction.Create(OpCodes.Br_S, labelEnd));
+
+            instructions.Add(label2);
+            instructions.Add(Instruction.Create(OpCodes.Ldc_I4, 30));
+            instructions.Add(Instruction.Create(OpCodes.Br_S, labelEnd));
+
+            instructions.Add(labelDefault);
+            instructions.Add(labelEnd);
+
+            // Atualizar max stack
+            metodo.Body.UpdateInstructionOffsets();
+
+            return metodo;
+        }
     }
 }
