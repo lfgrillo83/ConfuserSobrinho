@@ -53,14 +53,25 @@ namespace NucleoDarknet.Core.Protecoes
 
         private readonly Dictionary<string, DefinicaoPredicado> _predicados =
             new Dictionary<string, DefinicaoPredicado>();
+        private readonly Dictionary<string, DefinicaoPredicado> _predicadosCache =
+            new Dictionary<string, DefinicaoPredicado>();
         private readonly EmissorPredicados _emissor = new EmissorPredicados();
         private int _contadorPredicados = 0;
 
         /// <summary>
-        /// Cria um novo predicado opaco "sempre verdadeiro"
+        /// Cria ou obtém um predicado opaco cacheado "sempre verdadeiro"
         /// </summary>
         public string CriarPredicadoVerdadeiro()
         {
+            const string CHAVE_CACHED = "cached_true";
+
+            // Verificar se já foi criado na sessão
+            if (_predicadosCache.TryGetValue(CHAVE_CACHED, out var cached))
+            {
+                return cached.Id;
+            }
+
+            // Criar novo
             var id = $"pred_true_{_contadorPredicados++}";
             var predicado = new DefinicaoPredicado(id, TipoPredicado.AlwaysTrue, 1)
             {
@@ -68,14 +79,24 @@ namespace NucleoDarknet.Core.Protecoes
                 Valor2 = 1
             };
             _predicados[id] = predicado;
+            _predicadosCache[CHAVE_CACHED] = predicado;
             return id;
         }
 
         /// <summary>
-        /// Cria um novo predicado opaco "sempre falso"
+        /// Cria ou obtém um predicado opaco cacheado "sempre falso"
         /// </summary>
         public string CriarPredicadoFalso()
         {
+            const string CHAVE_CACHED = "cached_false";
+
+            // Verificar se já foi criado na sessão
+            if (_predicadosCache.TryGetValue(CHAVE_CACHED, out var cached))
+            {
+                return cached.Id;
+            }
+
+            // Criar novo
             var id = $"pred_false_{_contadorPredicados++}";
             var predicado = new DefinicaoPredicado(id, TipoPredicado.AlwaysFalse, 0)
             {
@@ -83,6 +104,7 @@ namespace NucleoDarknet.Core.Protecoes
                 Valor2 = 2
             };
             _predicados[id] = predicado;
+            _predicadosCache[CHAVE_CACHED] = predicado;
             return id;
         }
 
@@ -187,8 +209,14 @@ namespace NucleoDarknet.Core.Protecoes
         public void Limpar()
         {
             _predicados.Clear();
+            _predicadosCache.Clear();
             _contadorPredicados = 0;
         }
+
+        /// <summary>
+        /// Obtém o tamanho do cache de predicados
+        /// </summary>
+        public int ObterTamanhoCachePredicados() => _predicadosCache.Count;
 
         private static bool ArraysIguais(int[] arr1, int[] arr2)
         {

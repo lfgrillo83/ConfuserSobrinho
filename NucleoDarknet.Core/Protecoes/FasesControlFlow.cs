@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading.Tasks;
 using dnlib.DotNet;
 using dnlib.DotNet.Emit;
 using NucleoDarknet.Core.API;
@@ -7,12 +10,74 @@ using NucleoDarknet.Core.API;
 namespace NucleoDarknet.Core.Protecoes
 {
     /// <summary>
+    /// Cache de análise de switch statements para evitar re-análise
+    /// </summary>
+    public class SwitchAnalysisCache
+    {
+        private readonly Dictionary<string, List<FaseSwitchMangling.SwitchAnalysis>> _cache =
+            new Dictionary<string, List<FaseSwitchMangling.SwitchAnalysis>>();
+
+        public List<FaseSwitchMangling.SwitchAnalysis> ObterOuAnalisar(MethodDef metodo,
+            Func<MethodDef, List<FaseSwitchMangling.SwitchAnalysis>> analyzer)
+        {
+            string key = $"{metodo.DeclaringType?.FullName}::{metodo.Name}";
+            if (!_cache.TryGetValue(key, out var resultado))
+            {
+                resultado = analyzer(metodo);
+                _cache[key] = resultado;
+            }
+            return resultado;
+        }
+
+        public void Limpar() => _cache.Clear();
+
+        public int ObterContagem() => _cache.Count;
+    }
+
+    /// <summary>
+    /// Pool de instruções comuns para evitar alocação repetida
+    /// </summary>
+    public class InstructionPool
+    {
+        private static readonly Dictionary<OpCode, Instruction> CommonInstructions =
+            new Dictionary<OpCode, Instruction>()
+            {
+                { OpCodes.Nop, Instruction.Create(OpCodes.Nop) },
+                { OpCodes.Pop, Instruction.Create(OpCodes.Pop) },
+                { OpCodes.Ldc_I4_0, Instruction.Create(OpCodes.Ldc_I4_0) },
+                { OpCodes.Ldc_I4_1, Instruction.Create(OpCodes.Ldc_I4_1) },
+                { OpCodes.Ceq, Instruction.Create(OpCodes.Ceq) },
+                { OpCodes.Add, Instruction.Create(OpCodes.Add) },
+                { OpCodes.Sub, Instruction.Create(OpCodes.Sub) },
+                { OpCodes.Mul, Instruction.Create(OpCodes.Mul) },
+            };
+
+        public static Instruction ObterInstrucao(OpCode opCode)
+        {
+            if (CommonInstructions.TryGetValue(opCode, out var inst))
+                return inst;
+            return Instruction.Create(opCode);
+        }
+
+        public static Instruction ObterInstrucaoConstante(int valor)
+        {
+            return valor switch
+            {
+                0 => CommonInstructions[OpCodes.Ldc_I4_0],
+                1 => CommonInstructions[OpCodes.Ldc_I4_1],
+                _ => Instruction.Create(OpCodes.Ldc_I4, valor)
+            };
+        }
+    }
+
+    /// <summary>
     /// Fase de mangling de switch statements
     /// Converte switch em série de jumps indiretos para ofuscar lógica
     /// </summary>
     public class FaseSwitchMangling : FaseProtecao
     {
         private readonly PredicadoOpacoManager _predicados;
+        private readonly SwitchAnalysisCache _cache = new SwitchAnalysisCache();
 
         public override AlvosProtecao Alvos => AlvosProtecao.Metodos;
         public override string Nome => "Switch Statement Mangling";
@@ -37,7 +102,8 @@ namespace NucleoDarknet.Core.Protecoes
                 {
                     contexto.VerificarCancelamento();
 
-                    var switches = AnalisarSwitchStatements(metodoDef);
+                    // Usar cache para evitar re-análise
+                    var switches = _cache.ObterOuAnalisar(metodoDef, AnalisarSwitchStatements);
 
                     // Iterar de trás para frente para evitar problemas de índice
                     for (int i = switches.Count - 1; i >= 0; i--)
@@ -51,13 +117,13 @@ namespace NucleoDarknet.Core.Protecoes
             }
 
             contexto.Logger.Debug($"Fase {Nome}: {processados} métodos analisados, " +
-                $"{switchesTransformados} switches transformados");
+                $"{switchesTransformados} switches transformados (cache: {_cache.ObterContagem()} hits)");
         }
 
         /// <summary>
-        /// Classe privada para armazenar informações sobre um switch statement
+        /// Classe para armazenar informações sobre um switch statement
         /// </summary>
-        private class SwitchAnalysis
+        public class SwitchAnalysis
         {
             public Instruction? SwitchInstruction { get; set; }
             public Instruction? SwitchValue { get; set; }
@@ -167,13 +233,13 @@ namespace NucleoDarknet.Core.Protecoes
                     novasInstrucoes.Insert(offsetInsercao++, copiadaValor);
                 }
 
-                // ldc.i4 <case_value>
+                // ldc.i4 <case_value> (usar pool se for 0 ou 1)
                 novasInstrucoes.Insert(offsetInsercao++,
-                    Instruction.Create(OpCodes.Ldc_I4, caseIdx));
+                    InstructionPool.ObterInstrucaoConstante(caseIdx));
 
-                // ceq (comparação)
+                // ceq (comparação) - usar pool
                 novasInstrucoes.Insert(offsetInsercao++,
-                    Instruction.Create(OpCodes.Ceq));
+                    InstructionPool.ObterInstrucao(OpCodes.Ceq));
 
                 // Se não é o último case, criar label para próximo teste
                 if (caseIdx < analise.Targets.Count - 1)
@@ -271,22 +337,40 @@ namespace NucleoDarknet.Core.Protecoes
             if (!_habilitado || parametros?.Alvos == null)
                 return;
 
+            var sw = Stopwatch.StartNew();
             int processados = 0;
             int codigoInjetado = 0;
+            object lockObj = new object();
 
-            foreach (var alvo in parametros.Alvos)
+            var opcoes = new ParallelOptions
             {
-                if (alvo is MethodDef metodoDef)
-                {
-                    contexto.VerificarCancelamento();
+                CancellationToken = contexto.TokenCancelamento,
+                MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1)
+            };
 
-                    codigoInjetado += InjetarCodigoMorto(metodoDef);
-                    processados++;
-                }
+            try
+            {
+                Parallel.ForEach(parametros.Alvos, opcoes, alvo =>
+                {
+                    if (alvo is MethodDef metodoDef)
+                    {
+                        int injetadoLocal = InjetarCodigoMorto(metodoDef);
+                        lock (lockObj)
+                        {
+                            processados++;
+                            codigoInjetado += injetadoLocal;
+                        }
+                    }
+                });
+            }
+            catch (OperationCanceledException)
+            {
+                contexto.Logger.Aviso("Injeção de junk code cancelada pelo usuário");
             }
 
+            sw.Stop();
             contexto.Logger.Debug($"Fase {Nome}: {processados} métodos processados, " +
-                $"{codigoInjetado} instruções injetadas");
+                $"{codigoInjetado} instruções injetadas (paralelo em {sw.ElapsedMilliseconds}ms)");
         }
 
         /// <summary>
@@ -297,6 +381,8 @@ namespace NucleoDarknet.Core.Protecoes
         {
             if (metodo.Body?.Instructions == null)
                 return 0;
+
+            var sw = Stopwatch.StartNew();
 
             // Copiar instruções originais para processamento seguro
             var instrucoes = metodo.Body.Instructions;
@@ -357,6 +443,14 @@ namespace NucleoDarknet.Core.Protecoes
             metodo.Body.SimplifyBranches();
             metodo.Body.OptimizeBranches();
 
+            sw.Stop();
+            if (sw.ElapsedMilliseconds > 100)
+            {
+                // Log apenas em debug para não poluir output normal
+                System.Diagnostics.Debug.WriteLine(
+                    $"[PERF] InjetarCodigoMorto demorou {sw.ElapsedMilliseconds}ms para {metodo.Name}");
+            }
+
             return injetadas;
         }
 
@@ -392,12 +486,12 @@ namespace NucleoDarknet.Core.Protecoes
 
             return escolha switch
             {
-                0 => Instruction.Create(OpCodes.Nop),
-                1 => Instruction.Create(OpCodes.Ldc_I4_0),
-                2 => Instruction.Create(OpCodes.Ldc_I4_1),
-                3 => Instruction.Create(OpCodes.Add),
-                4 => Instruction.Create(OpCodes.Sub),
-                _ => Instruction.Create(OpCodes.Pop)
+                0 => InstructionPool.ObterInstrucao(OpCodes.Nop),
+                1 => InstructionPool.ObterInstrucao(OpCodes.Ldc_I4_0),
+                2 => InstructionPool.ObterInstrucao(OpCodes.Ldc_I4_1),
+                3 => InstructionPool.ObterInstrucao(OpCodes.Add),
+                4 => InstructionPool.ObterInstrucao(OpCodes.Sub),
+                _ => InstructionPool.ObterInstrucao(OpCodes.Pop)
             };
         }
     }

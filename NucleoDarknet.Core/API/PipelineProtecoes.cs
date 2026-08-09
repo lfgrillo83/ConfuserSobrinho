@@ -1,9 +1,26 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 
 namespace NucleoDarknet.Core.API
 {
+    /// <summary>
+    /// Métricas de execução de uma fase de proteção
+    /// </summary>
+    public class MetricasExecucao
+    {
+        public string NomeFase { get; set; } = "";
+        public long TempoMs { get; set; }
+        public int ItensProcessados { get; set; }
+
+        public double TempoMedioMs => ItensProcessados > 0 ? (double)TempoMs / ItensProcessados : 0;
+
+        public override string ToString() =>
+            $"{NomeFase}: {TempoMs}ms ({TempoMedioMs.ToString("F2", CultureInfo.InvariantCulture)}ms/item, {ItensProcessados} itens)";
+    }
+
     /// <summary>
     /// Pipeline que gerencia a execução de fases de proteção
     /// Mantém listas separadas de pre-fases, fases e pos-fases para cada etapa
@@ -126,6 +143,9 @@ namespace NucleoDarknet.Core.API
 
             var grupo = _fases[etapa];
             var todasAsFases = ObterFases(etapa);
+            var alvosLista = alvos as List<object> ?? alvos.ToList();
+            var metricas = new List<MetricasExecucao>();
+
             _contexto.Logger.Debug($"Executando etapa: {etapa} ({todasAsFases.Count} fases)");
 
             // Executar na ordem: pre-fases, fases, pos-fases
@@ -136,9 +156,10 @@ namespace NucleoDarknet.Core.API
                 var parametros = new ParametrosProtecao
                 {
                     Contexto = _contexto,
-                    Alvos = alvos
+                    Alvos = alvosLista
                 };
 
+                var sw = Stopwatch.StartNew();
                 try
                 {
                     fase.Executar(_contexto, parametros);
@@ -147,6 +168,27 @@ namespace NucleoDarknet.Core.API
                 {
                     _contexto.Logger.Erro($"Erro na fase '{fase.Nome}': {ex.Message}");
                     throw;
+                }
+                finally
+                {
+                    sw.Stop();
+                    metricas.Add(new MetricasExecucao
+                    {
+                        NomeFase = fase.Nome,
+                        TempoMs = sw.ElapsedMilliseconds,
+                        ItensProcessados = alvosLista.Count
+                    });
+                }
+            }
+
+            // Log agregado das métricas
+            if (metricas.Count > 0)
+            {
+                long tempoTotal = metricas.Sum(m => m.TempoMs);
+                _contexto.Logger.Debug($"Etapa {etapa} concluída em {tempoTotal}ms");
+                foreach (var m in metricas)
+                {
+                    _contexto.Logger.Debug($"  {m}");
                 }
             }
         }
