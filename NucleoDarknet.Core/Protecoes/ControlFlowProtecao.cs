@@ -69,12 +69,16 @@ namespace NucleoDarknet.Core.Protecoes
             // Adicionar fases de controle flow
             var faseSwitchMangling = new FaseSwitchMangling(this, _predicados);
             var faseJunkCodeInjection = new FaseJunkCodeInjection(this, _predicados, _injetarJunkCode);
+            var faseLoopUnrolling = new FaseLoopUnrolling(this);
 
             // Executar durante a otimização (após processamento básico)
+            // Loop unrolling primeiro (antes de switch mangling para melhor performance)
+            pipeline.InserirFase(EtapaExecutacao.OtimizarMetodos, faseLoopUnrolling);
             pipeline.InserirFase(EtapaExecutacao.OtimizarMetodos, faseSwitchMangling);
             pipeline.InserirFase(EtapaExecutacao.OtimizarMetodos, faseJunkCodeInjection);
 
             // Registrar fases
+            RegistrarFase(faseLoopUnrolling);
             RegistrarFase(faseSwitchMangling);
             RegistrarFase(faseJunkCodeInjection);
         }

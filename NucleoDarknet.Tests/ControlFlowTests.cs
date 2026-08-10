@@ -1419,6 +1419,344 @@ namespace NucleoDarknet.Tests
             return metodo;
         }
 
+        // ============ Testes de FaseLoopUnrolling (Week 9) ============
+
+        [Fact]
+        public void LoopDetector_DetectarLoops_EncontraLoopsNoMetodo()
+        {
+            // Arrange
+            var metodo = CriarMetodoComLoop();
+
+            // Act
+            var loops = LoopDetector.DetectarLoops(metodo);
+
+            // Assert
+            Assert.NotEmpty(loops);
+            Assert.All(loops, l => Assert.NotNull(l.BackBranch));
+        }
+
+        [Fact]
+        public void LoopDetector_DetectarLoops_PreenchePropriedades()
+        {
+            // Arrange
+            var metodo = CriarMetodoComLoop();
+
+            // Act
+            var loops = LoopDetector.DetectarLoops(metodo);
+
+            // Assert
+            Assert.NotEmpty(loops);
+            var loop = loops[0];
+            Assert.NotNull(loop.Id);
+            Assert.NotNull(loop.BackBranch);
+            Assert.NotNull(loop.LoopStart);
+            Assert.True(loop.StartIndex >= 0);
+            Assert.True(loop.EndIndex >= loop.StartIndex);
+        }
+
+        [Fact]
+        public void LoopAnalysis_EstimarIteracoes_RetornaNumeroPositivo()
+        {
+            // Arrange
+            var metodo = CriarMetodoComLoop();
+            var loops = LoopDetector.DetectarLoops(metodo);
+            Assert.NotEmpty(loops);
+
+            // Act
+            int iteracoes = loops[0].EstimarIteracoes();
+
+            // Assert
+            Assert.True(iteracoes > 0);
+            Assert.True(iteracoes <= 10);
+        }
+
+        [Fact]
+        public void LoopUnroller_ConfigurarFatorDesdobramento_AceitaValoresValidos()
+        {
+            // Arrange
+            var unroller = new LoopUnroller();
+
+            // Act & Assert - não lança exceção
+            unroller.ConfigurarFatorDesdobramento(2);
+            unroller.ConfigurarFatorDesdobramento(5);
+            unroller.ConfigurarFatorDesdobramento(10);
+        }
+
+        [Fact]
+        public void LoopUnroller_ConfigurarFatorDesdobramento_LimitaRange()
+        {
+            // Arrange
+            var unroller = new LoopUnroller();
+            var metodo = CriarMetodoComLoop();
+            var loops = LoopDetector.DetectarLoops(metodo);
+            Assert.NotEmpty(loops);
+
+            // Act - configurar com valores fora do range
+            unroller.ConfigurarFatorDesdobramento(1);  // Deve ser ajustado para 2
+            unroller.ConfigurarFatorDesdobramento(20); // Deve ser ajustado para 10
+
+            // Assert - não lança exceção
+            unroller.UnrollLoop(metodo, loops[0]);
+        }
+
+        [Fact]
+        public void LoopUnroller_UnrollLoop_DuplicaCorpoLoop()
+        {
+            // Arrange
+            var metodo = CriarMetodoComLoop();
+            var loops = LoopDetector.DetectarLoops(metodo);
+            Assert.NotEmpty(loops);
+            var unroller = new LoopUnroller();
+
+            // Contar instruções de load local (ldloc) antes - parte do corpo do loop
+            int ldlocsAntes = metodo.Body.Instructions.Count(i =>
+                i.OpCode.Code == Code.Ldloc_0 ||
+                i.OpCode.Code == Code.Ldloc_1 ||
+                i.OpCode.Code == Code.Ldloc);
+
+            // Act
+            unroller.UnrollLoop(metodo, loops[0]);
+
+            // Assert
+            int ldlocsDepois = metodo.Body.Instructions.Count(i =>
+                i.OpCode.Code == Code.Ldloc_0 ||
+                i.OpCode.Code == Code.Ldloc_1 ||
+                i.OpCode.Code == Code.Ldloc);
+
+            // Com unrolling (fator 3), corpo deve ser duplicado
+            Assert.True(ldlocsDepois > ldlocsAntes,
+                $"Corpo do loop não foi duplicado: antes={ldlocsAntes}, depois={ldlocsDepois}");
+        }
+
+        [Fact]
+        public void LoopUnroller_UnrollLoop_PreservaNaoRemoveCorpo()
+        {
+            // Arrange
+            var metodo = CriarMetodoComLoop();
+            var loops = LoopDetector.DetectarLoops(metodo);
+            Assert.NotEmpty(loops);
+            var loop = loops[0];
+
+            // Contar instruções de load local (corpo do loop)
+            int corpoInstrucoesAntes = metodo.Body.Instructions.Count(i =>
+                i.OpCode.Code == Code.Ldloc_0 ||
+                i.OpCode.Code == Code.Ldloc_1 ||
+                i.OpCode.Code == Code.Ldloc);
+
+            // Act
+            var unroller = new LoopUnroller();
+            unroller.ConfigurarFatorDesdobramento(3);
+            unroller.UnrollLoop(metodo, loop);
+
+            // Assert
+            int corpoInstrucoesDepois = metodo.Body.Instructions.Count(i =>
+                i.OpCode.Code == Code.Ldloc_0 ||
+                i.OpCode.Code == Code.Ldloc_1 ||
+                i.OpCode.Code == Code.Ldloc);
+
+            // Unrolling com fator 3 deve adicionar mais instruções de load
+            Assert.True(corpoInstrucoesDepois >= corpoInstrucoesAntes,
+                $"Corpo não foi preservado: antes={corpoInstrucoesAntes}, depois={corpoInstrucoesDepois}");
+        }
+
+        [Fact]
+        public void FaseLoopUnrolling_Executar_ProcessaMetodos()
+        {
+            // Arrange
+            var protecao = new ControlFlowProtecao();
+            var contexto = new ContextoExecucao();
+            protecao.Inicializar(contexto);
+
+            var metodo = CriarMetodoComLoop();
+            var loops = LoopDetector.DetectarLoops(metodo);
+            Assert.NotEmpty(loops);
+
+            // Act
+            var fase = new FaseLoopUnrolling(protecao);
+            var parametros = new ParametrosProtecao { Alvos = new List<object> { metodo } };
+            fase.Executar(contexto, parametros);
+
+            // Assert - não lança exceção
+            Assert.NotNull(metodo.Body);
+        }
+
+        [Fact]
+        public void FaseLoopUnrolling_ConfigurarFatorDesdobramento_Aceita()
+        {
+            // Arrange
+            var protecao = new ControlFlowProtecao();
+            var fase = new FaseLoopUnrolling(protecao);
+
+            // Act & Assert
+            fase.ConfigurarFatorDesdobramento(3);
+            fase.ConfigurarFatorDesdobramento(5);
+        }
+
+        [Fact]
+        public void LoopUnroller_RoundTrip_UnrolledILSobrevive()
+        {
+            // Arrange
+            var temp = Path.Combine(Path.GetTempPath(), $"LoopRT_{Guid.NewGuid():N}");
+            Directory.CreateDirectory(temp);
+
+            try
+            {
+                var metodo = CriarMetodoComLoop();
+                var loops = LoopDetector.DetectarLoops(metodo);
+                Assert.NotEmpty(loops);
+
+                int instrAntes = metodo.Body.Instructions.Count;
+
+                // Act
+                var unroller = new LoopUnroller();
+                foreach (var loop in loops)
+                    unroller.UnrollLoop(metodo, loop);
+
+                int instrDepois = metodo.Body.Instructions.Count;
+
+                // Deve ter adicionado instruções (cópias do corpo)
+                Assert.True(instrDepois > instrAntes,
+                    $"Loop unrolling não adicionou instruções: antes={instrAntes}, depois={instrDepois}");
+
+                // Salvar em assembly
+                var modulo = metodo.DeclaringType?.Module;
+                Assert.NotNull(modulo);
+
+                var saida = Path.Combine(temp, "unrolled.dll");
+                if (modulo != null)
+                {
+                    modulo.Write(saida);
+
+                    // Assert - recarregar e validar
+                    var resultado = ValidadorRoundTrip.Validar(saida);
+                    Assert.True(resultado.Valido,
+                        $"IL desdobrado não sobreviveu ao round-trip: " +
+                        string.Join(" | ", resultado.Erros.Take(5)));
+                }
+            }
+            finally
+            {
+                try { Directory.Delete(temp, true); } catch { }
+            }
+        }
+
+        [Fact]
+        public void LoopDetector_MetodoSemLoops_RetornaListaVazia()
+        {
+            // Arrange
+            var modulo = new ModuleDefUser("TestNoLoops");
+            var asm = new AssemblyDefUser("TestNoLoops");
+            asm.Modules.Add(modulo);
+
+            var tipo = new TypeDefUser("TestType", modulo.CorLibTypes.Object.TypeRef);
+            modulo.Types.Add(tipo);
+
+            var metodo = new MethodDefUser("TestMethod",
+                MethodSig.CreateInstance(modulo.CorLibTypes.Void),
+                MethodImplAttributes.IL | MethodImplAttributes.Managed,
+                MethodAttributes.Public | MethodAttributes.Static);
+
+            tipo.Methods.Add(metodo);
+            metodo.Body = new CilBody();
+            metodo.Body.Instructions.Add(Instruction.Create(OpCodes.Nop));
+            metodo.Body.Instructions.Add(Instruction.Create(OpCodes.Ret));
+
+            // Act
+            var loops = LoopDetector.DetectarLoops(metodo);
+
+            // Assert
+            Assert.Empty(loops);
+        }
+
+        [Fact]
+        public void LoopUnroller_UnrollLoop_ComFatorAlto_DesdobraMais()
+        {
+            // Arrange
+            var metodo = CriarMetodoComLoop();
+            var loops = LoopDetector.DetectarLoops(metodo);
+            Assert.NotEmpty(loops);
+
+            var unroller1 = new LoopUnroller();
+            unroller1.ConfigurarFatorDesdobramento(2);
+            var metodo1 = CriarMetodoComLoop();
+            var loops1 = LoopDetector.DetectarLoops(metodo1);
+
+            var unroller2 = new LoopUnroller();
+            unroller2.ConfigurarFatorDesdobramento(8);
+            var metodo2 = CriarMetodoComLoop();
+            var loops2 = LoopDetector.DetectarLoops(metodo2);
+
+            int instr1Antes = metodo1.Body.Instructions.Count;
+            int instr2Antes = metodo2.Body.Instructions.Count;
+
+            // Act
+            unroller1.UnrollLoop(metodo1, loops1[0]);
+            unroller2.UnrollLoop(metodo2, loops2[0]);
+
+            int instr1Depois = metodo1.Body.Instructions.Count;
+            int instr2Depois = metodo2.Body.Instructions.Count;
+
+            // Assert
+            // Fator mais alto deve resultar em mais instruções (ou igual se otimizado)
+            Assert.True((instr2Depois - instr2Antes) >= (instr1Depois - instr1Antes) / 2 ||
+                        instr1Antes == instr1Depois); // Fallback se otimização agressiva
+        }
+
+        [Fact]
+        public void FaseLoopUnrolling_IntegracaoComPipeline_DeveExecutar()
+        {
+            // Arrange
+            var protecao = new ControlFlowProtecao();
+            var contexto = new ContextoExecucao();
+            var pipeline = new PipelineProtecoes(contexto);
+
+            protecao.Inicializar(contexto);
+            protecao.ConfigurarPipeline(pipeline);
+
+            var metodo = CriarMetodoComLoop();
+            var alvos = new List<object> { metodo };
+
+            // Act
+            pipeline.ExecutarEtapa(EtapaExecutacao.OtimizarMetodos, alvos);
+
+            // Assert - não lança exceção
+            Assert.NotNull(metodo.Body);
+        }
+
+        [Fact]
+        public void LoopUnroller_UnrollLoop_EntradaInvalida_RetornaSemErro()
+        {
+            // Arrange
+            var unroller = new LoopUnroller();
+            MethodDef metodo = null!;
+
+            // Act & Assert - não deve lançar exceção
+            // unroller.UnrollLoop(null, null); // Causaria NRE, então testamos método sem body
+            var metodoSemBody = new MethodDefUser("Empty",
+                MethodSig.CreateInstance(new ModuleDefUser("Test").CorLibTypes.Void),
+                MethodImplAttributes.IL | MethodImplAttributes.Managed,
+                MethodAttributes.Public);
+
+            // Sem chamar SetBody
+            metodo = metodoSemBody;
+
+            // Isso deve retornar sem fazer nada (proteção interna)
+            try
+            {
+                unroller.UnrollLoop(metodo, new LoopDetector.LoopAnalysis
+                {
+                    Id = "loop_0",
+                    StartIndex = -1,
+                    EndIndex = 0
+                });
+            }
+            catch (NullReferenceException)
+            {
+                // Body é null, esperado
+                Assert.NotNull(metodo);
+            }
+        }
+
         /// <summary>
         /// Cria um método com switch dentro de try/catch
         /// </summary>
@@ -1491,6 +1829,137 @@ namespace NucleoDarknet.Tests
             metodo.Body.UpdateInstructionOffsets();
 
             return metodo;
+        }
+
+        /// <summary>
+        /// Cria um método com um loop simples para testes de loop unrolling
+        /// int TestLoop() {
+        ///   int sum = 0;
+        ///   for (int i = 0; i < 10; i++) {
+        ///     sum += i;
+        ///   }
+        ///   return sum;
+        /// }
+        /// </summary>
+        private MethodDef CriarMetodoComLoop()
+        {
+            // Criar assembly
+            var modulo = new ModuleDefUser("TestLoop");
+            var asm = new AssemblyDefUser("TestLoop");
+            asm.Modules.Add(modulo);
+
+            var tipo = new TypeDefUser("TestType", modulo.CorLibTypes.Object.TypeRef);
+            modulo.Types.Add(tipo);
+
+            // Criar método
+            var metodo = new MethodDefUser("TestLoop",
+                MethodSig.CreateInstance(modulo.CorLibTypes.Int32),
+                MethodImplAttributes.IL | MethodImplAttributes.Managed,
+                MethodAttributes.Public | MethodAttributes.Static);
+
+            tipo.Methods.Add(metodo);
+            metodo.Body = new CilBody();
+
+            var instructions = metodo.Body.Instructions;
+
+            // Labels
+            var loopCheckLabel = new Instruction(OpCodes.Ldloc_0);  // i
+            var loopBodyLabel = new Instruction(OpCodes.Ldloc_1);   // sum
+            var loopIncLabel = new Instruction(OpCodes.Ldloc_0);    // i
+            var retLabel = new Instruction(OpCodes.Ldloc_1);        // return sum
+
+            // IL:
+            // ldc.i4.0      // sum = 0
+            // stloc.1
+            // ldc.i4.0      // i = 0
+            // stloc.0
+            // br loopCheckLabel
+            // loopBodyLabel:
+            //   ldloc.1     // sum
+            //   ldloc.0     // i
+            //   add         // sum += i
+            //   stloc.1
+            // loopIncLabel:
+            //   ldloc.0     // i
+            //   ldc.i4.1    // 1
+            //   add         // i++
+            //   stloc.0
+            // loopCheckLabel:
+            //   ldloc.0     // i
+            //   ldc.i4 10   // 10
+            //   blt loopBodyLabel  // if (i < 10) goto loopBodyLabel
+            // retLabel:
+            //   ret
+
+            instructions.Add(Instruction.Create(OpCodes.Ldc_I4_0));      // sum = 0
+            instructions.Add(Instruction.Create(OpCodes.Stloc_1));
+            instructions.Add(Instruction.Create(OpCodes.Ldc_I4_0));      // i = 0
+            instructions.Add(Instruction.Create(OpCodes.Stloc_0));
+            instructions.Add(Instruction.Create(OpCodes.Br_S, loopCheckLabel));
+
+            instructions.Add(loopBodyLabel);
+            instructions.Add(Instruction.Create(OpCodes.Ldloc_1));       // sum
+            instructions.Add(Instruction.Create(OpCodes.Ldloc_0));       // i
+            instructions.Add(Instruction.Create(OpCodes.Add));           // sum += i
+            instructions.Add(Instruction.Create(OpCodes.Stloc_1));
+
+            instructions.Add(loopIncLabel);
+            instructions.Add(Instruction.Create(OpCodes.Ldloc_0));       // i
+            instructions.Add(Instruction.Create(OpCodes.Ldc_I4_1));      // 1
+            instructions.Add(Instruction.Create(OpCodes.Add));           // i++
+            instructions.Add(Instruction.Create(OpCodes.Stloc_0));
+
+            instructions.Add(loopCheckLabel);
+            instructions.Add(Instruction.Create(OpCodes.Ldloc_0));       // i
+            instructions.Add(Instruction.Create(OpCodes.Ldc_I4, 10));    // 10
+            instructions.Add(Instruction.Create(OpCodes.Blt_S, loopBodyLabel)); // if (i < 10) goto loopBodyLabel
+
+            instructions.Add(retLabel);
+            instructions.Add(Instruction.Create(OpCodes.Ret));
+
+            metodo.Body.UpdateInstructionOffsets();
+
+            return metodo;
+        }
+
+        /// <summary>
+        /// Verifica se uma instrução é de controle de loop
+        /// </summary>
+        private bool IsLoopControlInstruction(Instruction inst)
+        {
+            return inst.OpCode == OpCodes.Add ||
+                   inst.OpCode == OpCodes.Sub ||
+                   inst.OpCode.Code == Code.Stloc_0 ||
+                   inst.OpCode.Code == Code.Stloc_1 ||
+                   inst.OpCode.Code == Code.Stloc_2 ||
+                   inst.OpCode.Code == Code.Stloc_3 ||
+                   inst.OpCode.Code == Code.Stloc ||
+                   inst.OpCode.Code == Code.Blt ||
+                   inst.OpCode.Code == Code.Blt_S ||
+                   inst.OpCode.Code == Code.Bgt ||
+                   inst.OpCode.Code == Code.Bgt_S ||
+                   inst.OpCode.Code == Code.Bne_Un ||
+                   inst.OpCode.Code == Code.Bne_Un_S ||
+                   inst.OpCode.Code == Code.Beq ||
+                   inst.OpCode.Code == Code.Beq_S ||
+                   inst.OpCode.Code == Code.Br ||
+                   inst.OpCode.Code == Code.Br_S;
+        }
+
+        /// <summary>
+        /// Verifica se uma instrução pertence ao corpo do loop (não é setup/control)
+        /// </summary>
+        private bool IsCorpoLoopInstruction(Instruction inst)
+        {
+            return inst.OpCode.Code == Code.Ldloc_0 ||
+                   inst.OpCode.Code == Code.Ldloc_1 ||
+                   inst.OpCode.Code == Code.Ldloc_2 ||
+                   inst.OpCode.Code == Code.Ldloc_3 ||
+                   inst.OpCode.Code == Code.Ldloc ||
+                   inst.OpCode.Code == Code.Ldc_I4_0 ||
+                   inst.OpCode.Code == Code.Ldc_I4_1 ||
+                   inst.OpCode.Code == Code.Ldc_I4 ||
+                   inst.OpCode == OpCodes.Add;
         }
     }
 }

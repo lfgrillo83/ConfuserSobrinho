@@ -10,6 +10,338 @@ using NucleoDarknet.Core.API;
 namespace NucleoDarknet.Core.Protecoes
 {
     /// <summary>
+    /// Detecta padrões de loops no IL baseado em backward branches
+    /// </summary>
+    public class LoopDetector
+    {
+        /// <summary>
+        /// Descreve um loop detectado no IL
+        /// </summary>
+        public class LoopAnalysis
+        {
+            public string Id { get; set; } = null!;
+            public Instruction BackBranch { get; set; } = null!;
+            public Instruction LoopStart { get; set; } = null!;
+            public Instruction LoopEnd { get; set; } = null!;
+            public Instruction? LoopCondition { get; set; }
+            public int StartIndex { get; set; }
+            public int EndIndex { get; set; }
+
+            /// <summary>
+            /// Estima iterações baseado em padrão (heurística)
+            /// Se vemos "ldc.i4 N" seguido por "blt", assumimos N iterações
+            /// Fallback: 5 iterações (padrão conservador)
+            /// </summary>
+            public int EstimarIteracoes()
+            {
+                // Heurística: procurar por ldc.i4 próximo ao branch
+                int tentativas = 0;
+                if (LoopCondition != null && LoopCondition.Operand is int intVal && intVal > 0)
+                {
+                    tentativas = Math.Min(intVal, 10);
+                }
+
+                return tentativas > 0 ? tentativas : 5;
+            }
+        }
+
+        /// <summary>
+        /// Detecta loops via padrão de backward branches
+        /// </summary>
+        public static List<LoopAnalysis> DetectarLoops(MethodDef metodo)
+        {
+            var loops = new List<LoopAnalysis>();
+
+            if (metodo.Body?.Instructions == null || metodo.Body.Instructions.Count < 4)
+                return loops;
+
+            var instructions = metodo.Body.Instructions;
+
+            for (int i = 0; i < instructions.Count; i++)
+            {
+                var inst = instructions[i];
+
+                // Procura por branch backward (blt, bgt, bne, beq com alvo anterior)
+                if (IsBackwardBranch(inst, instructions, i))
+                {
+                    int loopStartIdx = FindLoopStart(instructions, i);
+
+                    if (loopStartIdx >= 0)
+                    {
+                        var loopAnalysis = new LoopAnalysis
+                        {
+                            Id = $"loop_{loops.Count}",
+                            BackBranch = inst,
+                            LoopStart = instructions[loopStartIdx],
+                            LoopEnd = instructions[i - 1],
+                            StartIndex = loopStartIdx,
+                            EndIndex = i,
+                            LoopCondition = i >= 1 ? instructions[i - 1] : null
+                        };
+
+                        loops.Add(loopAnalysis);
+                    }
+                }
+            }
+
+            return loops;
+        }
+
+        /// <summary>
+        /// Verifica se uma instrução é um backward branch
+        /// </summary>
+        private static bool IsBackwardBranch(Instruction inst, IList<Instruction> instructions, int currentIdx)
+        {
+            // Verifica se é branch
+            if (inst.OpCode.Code != Code.Blt && inst.OpCode.Code != Code.Blt_S &&
+                inst.OpCode.Code != Code.Bgt && inst.OpCode.Code != Code.Bgt_S &&
+                inst.OpCode.Code != Code.Bne_Un && inst.OpCode.Code != Code.Bne_Un_S &&
+                inst.OpCode.Code != Code.Beq && inst.OpCode.Code != Code.Beq_S &&
+                inst.OpCode.Code != Code.Ble && inst.OpCode.Code != Code.Ble_S &&
+                inst.OpCode.Code != Code.Bge && inst.OpCode.Code != Code.Bge_S)
+            {
+                return false;
+            }
+
+            if (!(inst.Operand is Instruction target))
+                return false;
+
+            int targetIdx = instructions.IndexOf(target);
+            return targetIdx < currentIdx && targetIdx >= 0;
+        }
+
+        /// <summary>
+        /// Encontra o início do loop procurando por branch anterior
+        /// </summary>
+        private static int FindLoopStart(IList<Instruction> instructions, int backBranchIdx)
+        {
+            // Heurística: loop começa após um branch para a label
+            // Procura de trás para frente por um branch anterior que pula para depois
+            for (int i = backBranchIdx - 1; i >= 0; i--)
+            {
+                if (IsForwardBranch(instructions[i]))
+                {
+                    // Loop começa logo após este branch
+                    return i + 1;
+                }
+            }
+
+            // Fallback: procurar por label ou primeiro nop/ldloc após última instrução de setup
+            for (int i = backBranchIdx - 10; i >= 0; i--)
+            {
+                if (i < 0) i = 0;
+                if (instructions[i].OpCode == OpCodes.Nop ||
+                    instructions[i].IsLdloc() ||
+                    instructions[i].OpCode.Code == Code.Ldc_I4_0)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        /// <summary>
+        /// Verifica se é um forward branch (br, br.s para rótulo futura)
+        /// </summary>
+        private static bool IsForwardBranch(Instruction inst)
+        {
+            return inst.OpCode.Code == Code.Br || inst.OpCode.Code == Code.Br_S;
+        }
+    }
+
+    /// <summary>
+    /// Desdobra loops em múltiplas iterações sequenciais para ofuscar lógica de iteração
+    /// Implementação conservadora que preserva integridade de branch targets
+    /// </summary>
+    public class LoopUnroller
+    {
+        private readonly Random _random = new Random();
+        private int _unrollFactor = 3; // Desdobrar em 3 iterações por padrão
+
+        /// <summary>
+        /// Configura o fator de desdobramento (2-10 iterações)
+        /// </summary>
+        public void ConfigurarFatorDesdobramento(int fator)
+        {
+            _unrollFactor = Math.Max(2, Math.Min(fator, 10));
+        }
+
+        /// <summary>
+        /// Desdobra um loop em N iterações fixas
+        /// Implementação conservadora: insere cópias do corpo mas mantém o backward branch
+        /// </summary>
+        public void UnrollLoop(MethodDef metodo, LoopDetector.LoopAnalysis analise)
+        {
+            if (metodo.Body?.Instructions == null)
+                return;
+
+            IList<Instruction> instructions = metodo.Body.Instructions;
+
+            // Validar índices
+            if (analise.StartIndex < 0 || analise.EndIndex >= instructions.Count ||
+                analise.StartIndex > analise.EndIndex)
+            {
+                return;
+            }
+
+            var loopBody = ExtrarCorpoLoop(instructions, analise.StartIndex, analise.EndIndex);
+
+            if (loopBody.Count == 0)
+                return;
+
+            int unrollIteracoes = analise.EstimarIteracoes();
+            int copiasADesdobrar = Math.Min(_unrollFactor, unrollIteracoes);
+
+            // Estratégia conservadora: inserir cópias do corpo ANTES do loop
+            // Isso evita invalidar branch targets do backward branch
+            int insertIdx = analise.StartIndex;
+            for (int i = 0; i < copiasADesdobrar - 1; i++) // -1 porque já existe 1 cópia
+            {
+                foreach (var inst in loopBody)
+                {
+                    var copia = ClonarInstrucao(inst);
+                    instructions.Insert(insertIdx++, copia);
+                }
+            }
+
+            // Marcar para não recalcular max stack (corpo está duplicado, stack é idêntico)
+            metodo.Body.KeepOldMaxStack = true;
+
+            // Simplificar branches
+            metodo.Body.SimplifyBranches();
+            metodo.Body.OptimizeBranches();
+        }
+
+        /// <summary>
+        /// Extrai o corpo do loop (instruções que não são de controle)
+        /// </summary>
+        private List<Instruction> ExtrarCorpoLoop(IList<Instruction> instructions,
+            int startIdx, int endIdx)
+        {
+            var body = new List<Instruction>();
+
+            for (int i = startIdx; i <= endIdx; i++)
+            {
+                var inst = instructions[i];
+
+                // Pular instruções de controle de loop
+                if (IsLoopControl(inst))
+                    continue;
+
+                // Copiar instrução
+                body.Add(ClonarInstrucao(inst));
+            }
+
+            return body;
+        }
+
+        /// <summary>
+        /// Verifica se uma instrução é de controle de loop (não deve ser copiada)
+        /// </summary>
+        private bool IsLoopControl(Instruction inst)
+        {
+            // Instruções que controlam o loop
+            return inst.OpCode == OpCodes.Add ||
+                   inst.OpCode == OpCodes.Sub ||
+                   inst.OpCode.Code == Code.Stloc_0 ||
+                   inst.OpCode.Code == Code.Stloc_1 ||
+                   inst.OpCode.Code == Code.Stloc_2 ||
+                   inst.OpCode.Code == Code.Stloc_3 ||
+                   inst.OpCode.Code == Code.Stloc ||
+                   inst.OpCode.Code == Code.Blt ||
+                   inst.OpCode.Code == Code.Blt_S ||
+                   inst.OpCode.Code == Code.Bgt ||
+                   inst.OpCode.Code == Code.Bgt_S ||
+                   inst.OpCode.Code == Code.Bne_Un ||
+                   inst.OpCode.Code == Code.Bne_Un_S ||
+                   inst.OpCode.Code == Code.Beq ||
+                   inst.OpCode.Code == Code.Beq_S ||
+                   inst.OpCode.Code == Code.Br ||
+                   inst.OpCode.Code == Code.Br_S;
+        }
+
+
+        /// <summary>
+        /// Clona uma instrução preservando operand
+        /// </summary>
+        private Instruction ClonarInstrucao(Instruction inst)
+        {
+            if (inst.Operand == null)
+                return Instruction.Create(inst.OpCode);
+
+            // Para operands simples
+            if (inst.Operand is int intVal)
+                return Instruction.Create(inst.OpCode, intVal);
+            if (inst.Operand is long longVal)
+                return Instruction.Create(inst.OpCode, longVal);
+            if (inst.Operand is float floatVal)
+                return Instruction.Create(inst.OpCode, floatVal);
+            if (inst.Operand is double doubleVal)
+                return Instruction.Create(inst.OpCode, doubleVal);
+            if (inst.Operand is string strVal)
+                return Instruction.Create(inst.OpCode, strVal);
+
+            // Para operands complexos (Method, Type, Field, etc), reutilizar
+            return inst;
+        }
+    }
+
+    /// <summary>
+    /// Fase de desdobramento de loops
+    /// </summary>
+    public class FaseLoopUnrolling : FaseProtecao
+    {
+        private readonly LoopUnroller _unroller = new LoopUnroller();
+
+        public override AlvosProtecao Alvos => AlvosProtecao.Metodos;
+        public override string Nome => "Loop Unrolling";
+
+        public FaseLoopUnrolling(ProtecaoBase protecao) : base(protecao)
+        {
+        }
+
+        /// <summary>
+        /// Configura o fator de desdobramento (2-10)
+        /// </summary>
+        public void ConfigurarFatorDesdobramento(int fator)
+        {
+            _unroller.ConfigurarFatorDesdobramento(fator);
+        }
+
+        protected override void ExecutarInterno(ContextoExecucao contexto, ParametrosProtecao parametros)
+        {
+            if (parametros?.Alvos == null)
+                return;
+
+            int processados = 0;
+            int loopsDesdobrados = 0;
+
+            foreach (var alvo in parametros.Alvos)
+            {
+                if (alvo is MethodDef metodoDef)
+                {
+                    contexto.VerificarCancelamento();
+
+                    var loops = LoopDetector.DetectarLoops(metodoDef);
+
+                    // Desdobrar em ordem reversa para evitar invalidação de índices
+                    for (int i = loops.Count - 1; i >= 0; i--)
+                    {
+                        _unroller.UnrollLoop(metodoDef, loops[i]);
+                        loopsDesdobrados++;
+                    }
+
+                    processados++;
+                }
+            }
+
+            contexto.Logger.Debug($"Fase {Nome}: {processados} métodos analisados, " +
+                $"{loopsDesdobrados} loops desdobrados");
+        }
+    }
+
+    /// <summary>
     /// Cache de análise de switch statements para evitar re-análise
     /// </summary>
     public class SwitchAnalysisCache
