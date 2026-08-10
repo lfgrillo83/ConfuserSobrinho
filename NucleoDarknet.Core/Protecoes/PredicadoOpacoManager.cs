@@ -230,4 +230,127 @@ namespace NucleoDarknet.Core.Protecoes
             return true;
         }
     }
+
+    /// <summary>
+    /// Valida se uma sequência de instruções mantém stack state consistente
+    /// Importante para exception handling: se houver throw, stack deve estar correto
+    /// </summary>
+    public class StackStateValidator
+    {
+        /// <summary>
+        /// Simula execução das instruções e retorna delta de stack
+        /// Detecta underflows e inconsistências
+        /// Implementação pragmática baseada em opcodes comuns
+        /// </summary>
+        public static int CalcularStackDelta(IList<Instruction> instructions)
+        {
+            int stackDelta = 0;
+
+            foreach (var inst in instructions)
+            {
+                // Instrução throw requer 1 valor na pilha (a exceção)
+                if (inst.OpCode == OpCodes.Throw)
+                {
+                    if (stackDelta < 1)
+                        throw new InvalidOperationException(
+                            "Throw sem exceção no stack: stack delta insuficiente");
+                    return 0; // throw limpa stack e transfere controle
+                }
+
+                // Instrução ret também requer consistência
+                if (inst.OpCode == OpCodes.Ret)
+                {
+                    // ret pode deixar 0 ou 1 valor dependendo do tipo de retorno
+                    // Permitir ambos para simplicidade
+                    return stackDelta;
+                }
+
+                // Calcular delta do opcode usando categorias simples
+                int delta = CalcularStackDeltaOpcodeSimples(inst.OpCode);
+
+                stackDelta += delta;
+
+                // Detectar underflow apenas para operações que sabemos
+                if (delta < 0 && stackDelta < 0)
+                    throw new InvalidOperationException(
+                        $"Stack underflow em {inst.OpCode.Name}: delta={stackDelta}");
+            }
+
+            return stackDelta;
+        }
+
+        /// <summary>
+        /// Calcula delta de stack para um opcode específico
+        /// Usa heurística simples: operações comuns de push/pop
+        /// </summary>
+        private static int CalcularStackDeltaOpcodeSimples(OpCode op)
+        {
+            // Categorizar por nome do opcode
+            var nome = op.Name.ToLowerInvariant();
+
+            // Push operations
+            if (nome.StartsWith("ldc.") || nome.StartsWith("ldf.") ||
+                nome.StartsWith("ldb.") || nome == "ldnull" ||
+                nome.StartsWith("ldarg") || nome.StartsWith("ldloc") ||
+                nome.StartsWith("ldelem") || nome == "dup")
+            {
+                return 1;
+            }
+
+            // Pop operations (sem push)
+            if (nome == "pop" || nome.StartsWith("stloc") ||
+                nome.StartsWith("starg") || nome.StartsWith("stelem") ||
+                nome.StartsWith("stfld") || nome.StartsWith("stsfld"))
+            {
+                return -1;
+            }
+
+            // Binary operations (pop 2, push 1)
+            if (nome == "add" || nome == "sub" || nome == "mul" ||
+                nome == "div" || nome == "rem" || nome == "ceq" ||
+                nome == "and" || nome == "or" || nome == "xor" ||
+                nome == "shl" || nome == "shr" || nome == "clt" ||
+                nome == "cgt" || nome == "cge" || nome == "cle")
+            {
+                return -1; // pop 2, push 1 = -1
+            }
+
+            // Conversion operations (pop 1, push 1)
+            if (nome.StartsWith("conv.") || nome == "ldind.i4" ||
+                nome == "ldind.i8" || nome == "ldind.r4" || nome == "ldind.r8")
+            {
+                return 0; // pop 1, push 1 = 0
+            }
+
+            // Branch operations (pop 1 if conditional)
+            if (nome.StartsWith("br") || nome.StartsWith("beq") ||
+                nome.StartsWith("bne") || nome.StartsWith("blt") ||
+                nome.StartsWith("bgt") || nome.StartsWith("ble") ||
+                nome.StartsWith("bge") || nome == "brfalse" || nome == "brtrue")
+            {
+                if (nome == "br" || nome == "br.s")
+                    return 0; // Unconditional branch
+                return -1; // Conditional branches pop 1 or 2
+            }
+
+            // Default: assume 0 delta (conservative)
+            return 0;
+        }
+
+        /// <summary>
+        /// Valida se o IL mantém integridade de stack para exception handling
+        /// </summary>
+        public static bool ValidarIntegridade(IList<Instruction> instructions)
+        {
+            try
+            {
+                CalcularStackDelta(instructions);
+                return true;
+            }
+            catch (InvalidOperationException)
+            {
+                return false;
+            }
+        }
+    }
 }

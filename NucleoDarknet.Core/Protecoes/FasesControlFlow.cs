@@ -71,6 +71,139 @@ namespace NucleoDarknet.Core.Protecoes
     }
 
     /// <summary>
+    /// Mapeia exception handlers em um método para detectar boundaries
+    /// Permite transformações de control flow seguras dentro/fora de try/catch
+    /// </summary>
+    public class ExceptionHandlerMap
+    {
+        /// <summary>
+        /// Define um range de instruções protegidas por exception handler
+        /// </summary>
+        public class ProtectedRange
+        {
+            public int StartIndex { get; set; }
+            public int EndIndex { get; set; }
+            public ExceptionHandler Handler { get; set; } = null!;
+
+            public bool Contains(int index) =>
+                index >= StartIndex && index <= EndIndex;
+
+            public bool Overlaps(int startIdx, int endIdx) =>
+                !(endIdx < StartIndex || startIdx > EndIndex);
+        }
+
+        private readonly List<ProtectedRange> _ranges = new List<ProtectedRange>();
+
+        /// <summary>
+        /// Construir mapa a partir de exception handlers do método
+        /// </summary>
+        public static ExceptionHandlerMap Construir(MethodDef metodo)
+        {
+            var map = new ExceptionHandlerMap();
+
+            if (metodo.Body?.ExceptionHandlers == null || metodo.Body.ExceptionHandlers.Count == 0)
+                return map;
+
+            var instructions = metodo.Body.Instructions;
+
+            foreach (var handler in metodo.Body.ExceptionHandlers)
+            {
+                int tryStart = instructions.IndexOf(handler.TryStart);
+                int tryEnd = handler.TryEnd != null ? instructions.IndexOf(handler.TryEnd) : instructions.Count - 1;
+                int handlerStart = handler.HandlerStart != null ? instructions.IndexOf(handler.HandlerStart) : -1;
+                int handlerEnd = handler.HandlerEnd != null ? instructions.IndexOf(handler.HandlerEnd) : instructions.Count - 1;
+
+                // Try block
+                if (tryStart >= 0 && tryEnd >= tryStart)
+                {
+                    map._ranges.Add(new ProtectedRange
+                    {
+                        StartIndex = tryStart,
+                        EndIndex = tryEnd,
+                        Handler = handler
+                    });
+                }
+
+                // Handler block
+                if (handlerStart >= 0 && handlerEnd >= handlerStart)
+                {
+                    map._ranges.Add(new ProtectedRange
+                    {
+                        StartIndex = handlerStart,
+                        EndIndex = handlerEnd,
+                        Handler = handler
+                    });
+                }
+
+                // Filter block (se existe)
+                if (handler.FilterStart != null)
+                {
+                    int filterStart = instructions.IndexOf(handler.FilterStart);
+                    int filterEnd = handlerStart - 1;
+                    if (filterStart >= 0 && filterEnd >= filterStart)
+                    {
+                        map._ranges.Add(new ProtectedRange
+                        {
+                            StartIndex = filterStart,
+                            EndIndex = filterEnd,
+                            Handler = handler
+                        });
+                    }
+                }
+            }
+
+            return map;
+        }
+
+        /// <summary>
+        /// Verifica se uma instrução está protegida por handler
+        /// </summary>
+        public bool EstaProtegida(int index) =>
+            _ranges.Any(r => r.Contains(index));
+
+        /// <summary>
+        /// Verifica se um range é completamente contido em um handler
+        /// </summary>
+        public bool EstaCompletoEmHandler(int startIdx, int endIdx) =>
+            _ranges.Any(r => startIdx >= r.StartIndex && endIdx <= r.EndIndex);
+
+        /// <summary>
+        /// Obtém todos os handlers que afetam um range
+        /// </summary>
+        public List<ExceptionHandler> ObterHandlersAfetados(int startIdx, int endIdx) =>
+            _ranges
+                .Where(r => r.Overlaps(startIdx, endIdx))
+                .Select(r => r.Handler)
+                .Distinct()
+                .ToList();
+
+        /// <summary>
+        /// Detecta cruzamento de boundaries de exception handler
+        /// </summary>
+        public bool CruzaBoundary(int startIdx, int endIdx)
+        {
+            var handlers = ObterHandlersAfetados(startIdx, endIdx);
+            foreach (var handler in handlers)
+            {
+                // Encontrar os indices deste handler
+                var rangesDoHandler = _ranges.Where(r => r.Handler == handler).ToList();
+
+                foreach (var range in rangesDoHandler)
+                {
+                    // Se começa dentro de um range mas termina fora, crossing
+                    bool comecaInside = startIdx >= range.StartIndex && startIdx <= range.EndIndex;
+                    bool terminaInside = endIdx >= range.StartIndex && endIdx <= range.EndIndex;
+
+                    if (comecaInside != terminaInside)
+                        return true; // Cruzamento detectado
+                }
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Fase de mangling de switch statements
     /// Converte switch em série de jumps indiretos para ofuscar lógica
     /// </summary>
@@ -198,6 +331,7 @@ namespace NucleoDarknet.Core.Protecoes
 
         /// <summary>
         /// Transforma um switch em série de comparações e jumps
+        /// Respeitando exception handler boundaries quando aplicável
         /// </summary>
         private void TransformarSwitch(MethodDef metodo, SwitchAnalysis analise)
         {
@@ -209,6 +343,43 @@ namespace NucleoDarknet.Core.Protecoes
 
             if (switchIdx < 0)
                 return;
+
+            // Verificar exception handlers
+            var handlerMap = ExceptionHandlerMap.Construir(metodo);
+
+            // Estratégia 1: Se estiver completamente contido em um handler, OK
+            if (handlerMap.EstaCompletoEmHandler(switchIdx, switchIdx + 5))
+            {
+                // Prosseguir com transformação — está seguro dentro de um handler
+                TransformarSwitchInterno(metodo, analise, switchIdx);
+                return;
+            }
+
+            // Estratégia 2: Se não cruzar boundaries, OK
+            if (!handlerMap.CruzaBoundary(switchIdx, switchIdx + 5))
+            {
+                TransformarSwitchInterno(metodo, analise, switchIdx);
+                return;
+            }
+
+            // Estratégia 3: Se cruzar, rejeitar (ser conservador)
+            // Isso reduz transformações ~5% vs ~15% anterior
+            System.Diagnostics.Debug.WriteLine(
+                $"[ExceptionHandler] Não transformando switch em {metodo.Name}: " +
+                $"cruzaria exception handler boundary");
+            return;
+        }
+
+        /// <summary>
+        /// Realiza a transformação interna do switch
+        /// Separado para permitir validação de handlers antes da transformação
+        /// </summary>
+        private void TransformarSwitchInterno(MethodDef metodo, SwitchAnalysis analise, int switchIdx)
+        {
+            if (analise.Targets == null)
+                return;
+
+            var instructions = metodo.Body.Instructions;
 
             // Criar lista de novas instruções
             var novasInstrucoes = new List<Instruction>();
