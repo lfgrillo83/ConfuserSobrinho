@@ -10,6 +10,7 @@ namespace NucleoDarknet.Core
     public class RegistroServicos
     {
         private readonly Dictionary<Type, object> _servicos = new Dictionary<Type, object>();
+        private readonly object _lockServicos = new object();
 
         /// <summary>
         /// Registra um serviço
@@ -20,13 +21,16 @@ namespace NucleoDarknet.Core
                 throw new ArgumentNullException(nameof(implementacao));
 
             var tipoInterface = typeof(TInterface);
-            if (_servicos.ContainsKey(tipoInterface))
+            lock (_lockServicos)
             {
-                _servicos[tipoInterface] = implementacao;
-            }
-            else
-            {
-                _servicos.Add(tipoInterface, implementacao);
+                if (_servicos.ContainsKey(tipoInterface))
+                {
+                    _servicos[tipoInterface] = implementacao;
+                }
+                else
+                {
+                    _servicos.Add(tipoInterface, implementacao);
+                }
             }
         }
 
@@ -36,12 +40,15 @@ namespace NucleoDarknet.Core
         public TInterface? ObterServico<TInterface>() where TInterface : class
         {
             var tipoInterface = typeof(TInterface);
-            if (_servicos.TryGetValue(tipoInterface, out var servico))
+            lock (_lockServicos)
             {
-                return servico as TInterface;
-            }
+                if (_servicos.TryGetValue(tipoInterface, out var servico))
+                {
+                    return servico as TInterface;
+                }
 
-            return null;
+                return null;
+            }
         }
 
         /// <summary>
@@ -49,7 +56,10 @@ namespace NucleoDarknet.Core
         /// </summary>
         public bool TemServico<TInterface>() where TInterface : class
         {
-            return _servicos.ContainsKey(typeof(TInterface));
+            lock (_lockServicos)
+            {
+                return _servicos.ContainsKey(typeof(TInterface));
+            }
         }
 
         /// <summary>
@@ -57,7 +67,10 @@ namespace NucleoDarknet.Core
         /// </summary>
         public void RemoverServico<TInterface>() where TInterface : class
         {
-            _servicos.Remove(typeof(TInterface));
+            lock (_lockServicos)
+            {
+                _servicos.Remove(typeof(TInterface));
+            }
         }
 
         /// <summary>
@@ -65,7 +78,10 @@ namespace NucleoDarknet.Core
         /// </summary>
         public void LimparServicos()
         {
-            _servicos.Clear();
+            lock (_lockServicos)
+            {
+                _servicos.Clear();
+            }
         }
     }
 }
