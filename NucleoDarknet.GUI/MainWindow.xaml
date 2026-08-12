@@ -5,29 +5,42 @@
         Width="1100"
         Height="800"
         WindowStartupLocation="CenterScreen"
-        Background="#0A0E27"
-        Foreground="#00FFFF">
+        Background="#0A0A0A"
+        Foreground="#F0F0F0">
 
     <Window.Resources>
-        <DropShadowEffect x:Key="CyberpunkGlow" BlurRadius="10" ShadowDepth="0" Opacity="0.6" />
-        <Style x:Key="CyberpunkBorder" TargetType="Border">
-            <Setter Property="Background" Value="#0F1433"/>
-            <Setter Property="BorderBrush" Value="#FF00FF"/>
-            <Setter Property="BorderThickness" Value="2"/>
-            <Setter Property="CornerRadius" Value="4"/>
+        <Style x:Key="DarkBorder" TargetType="Border">
+            <Setter Property="Background" Value="#1A1A1A"/>
+            <Setter Property="BorderBrush" Value="#E01B1B"/>
+            <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="15"/>
-            <Setter Property="Effect" Value="{StaticResource CyberpunkGlow}"/>
         </Style>
-        <Style x:Key="CyberpunkButton" TargetType="Button">
-            <Setter Property="Background" Value="#FF00FF"/>
-            <Setter Property="Foreground" Value="#0A0E27"/>
-            <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="Padding" Value="15,10"/>
+        <Style x:Key="MinimalButton" TargetType="Button">
+            <Setter Property="Background" Value="#E01B1B"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="15,8"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Effect" Value="{StaticResource CyberpunkGlow}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Template>
         </Style>
-        <Style x:Key="CyberpunkCheckBox" TargetType="CheckBox">
-            <Setter Property="Foreground" Value="#00FFFF"/>
+        <Style x:Key="ConfigButton" TargetType="Button" BasedOn="{StaticResource MinimalButton}">
+            <Setter Property="Padding" Value="8,6"/>
+            <Setter Property="Width" Value="40"/>
+        </Style>
+        <Style x:Key="DarkCheckBox" TargetType="CheckBox">
+            <Setter Property="Foreground" Value="#F0F0F0"/>
         </Style>
     </Window.Resources>
 
@@ -41,25 +54,24 @@
 
         <!-- Header -->
         <TextBlock Grid.Row="0"
-                   Text="▌ CONFUSERSOBINH0 ▌"
-                   FontSize="24"
+                   Text="CONFUSERSOBINH0"
+                   FontSize="20"
                    FontWeight="Bold"
-                   Foreground="#00FFFF"
+                   Foreground="#E01B1B"
                    TextAlignment="Center"
-                   Margin="20,15,20,0"
-                   Effect="{StaticResource CyberpunkGlow}"/>
+                   Margin="20,15,20,10"/>
 
         <!-- Main Content -->
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="20,15,20,10">
             <StackPanel>
 
                 <!-- Input Assembly Section -->
-                <Border Style="{StaticResource CyberpunkBorder}" Margin="0,0,0,12">
+                <Border Style="{StaticResource DarkBorder}" Margin="0,0,0,12">
                     <StackPanel>
-                        <TextBlock Text="≡ INPUT ASSEMBLY"
-                                   FontSize="13"
+                        <TextBlock Text="INPUT ASSEMBLY"
+                                   FontSize="12"
                                    FontWeight="Bold"
-                                   Foreground="#00FF00"
+                                   Foreground="#FFFFFF"
                                    Margin="0,0,0,10"/>
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -70,28 +82,27 @@
                                      x:Name="InputPathTextBox"
                                      Padding="10"
                                      Text="[ Select assembly .dll or .exe ]"
-                                     Background="#050809"
-                                     Foreground="#00FFFF"
-                                     BorderBrush="#FF00FF"
+                                     Background="#0F0F0F"
+                                     Foreground="#FFFFFF"
+                                     BorderBrush="#333333"
                                      BorderThickness="1"
-                                     CaretBrush="#FF00FF"/>
+                                     CaretBrush="#E01B1B"/>
                             <Button Grid.Column="1"
-                                    Content="►"
+                                    Content="Browse"
                                     Margin="10,0,0,0"
-                                    Width="50"
-                                    Style="{StaticResource CyberpunkButton}"
+                                    Style="{StaticResource MinimalButton}"
                                     Click="BrowseInputButton_Click"/>
                         </Grid>
                     </StackPanel>
                 </Border>
 
                 <!-- Protections Section -->
-                <Border Style="{StaticResource CyberpunkBorder}" Margin="0,0,0,12">
+                <Border Style="{StaticResource DarkBorder}" Margin="0,0,0,12">
                     <StackPanel>
-                        <TextBlock Text="≡ PROTECTIONS"
-                                   FontSize="13"
+                        <TextBlock Text="PROTECTIONS"
+                                   FontSize="12"
                                    FontWeight="Bold"
-                                   Foreground="#00FF00"
+                                   Foreground="#FFFFFF"
                                    Margin="0,0,0,12"/>
 
                         <!-- Renaming -->
@@ -101,12 +112,12 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <CheckBox Grid.Column="0" x:Name="RenamingCheckBox" IsChecked="True" Style="{StaticResource CyberpunkCheckBox}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <CheckBox Grid.Column="0" x:Name="RenamingCheckBox" IsChecked="True" Style="{StaticResource DarkCheckBox}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                             <StackPanel Grid.Column="1">
-                                <TextBlock Text="RENAMING" FontWeight="Bold" Foreground="#00FFFF"/>
-                                <TextBlock Text="Obfuscate type/method/field names" FontSize="11" Foreground="#00FF00"/>
+                                <TextBlock Text="RENAMING" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                <TextBlock Text="Obfuscate type/method/field names" FontSize="10" Foreground="#CCCCCC"/>
                             </StackPanel>
-                            <Button Grid.Column="2" Content="⚙" Width="40" Style="{StaticResource CyberpunkButton}" Click="RenamingConfig_Click"/>
+                            <Button Grid.Column="2" Content="Config" Style="{StaticResource ConfigButton}" Click="RenamingConfig_Click"/>
                         </Grid>
 
                         <!-- Control Flow -->
@@ -116,12 +127,12 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <CheckBox Grid.Column="0" x:Name="ControlFlowCheckBox" IsChecked="True" Style="{StaticResource CyberpunkCheckBox}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <CheckBox Grid.Column="0" x:Name="ControlFlowCheckBox" IsChecked="True" Style="{StaticResource DarkCheckBox}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                             <StackPanel Grid.Column="1">
-                                <TextBlock Text="CONTROL FLOW" FontWeight="Bold" Foreground="#00FFFF"/>
-                                <TextBlock Text="Mangle switches, inject junk code" FontSize="11" Foreground="#00FF00"/>
+                                <TextBlock Text="CONTROL FLOW" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                <TextBlock Text="Mangle switches, inject junk code" FontSize="10" Foreground="#CCCCCC"/>
                             </StackPanel>
-                            <Button Grid.Column="2" Content="⚙" Width="40" Style="{StaticResource CyberpunkButton}" Click="ControlFlowConfig_Click"/>
+                            <Button Grid.Column="2" Content="Config" Style="{StaticResource ConfigButton}" Click="ControlFlowConfig_Click"/>
                         </Grid>
 
                         <!-- Loop Unrolling -->
@@ -131,12 +142,12 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <CheckBox Grid.Column="0" x:Name="LoopUnrollingCheckBox" IsChecked="False" Style="{StaticResource CyberpunkCheckBox}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <CheckBox Grid.Column="0" x:Name="LoopUnrollingCheckBox" IsChecked="False" Style="{StaticResource DarkCheckBox}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                             <StackPanel Grid.Column="1">
-                                <TextBlock Text="LOOP UNROLLING" FontWeight="Bold" Foreground="#00FFFF"/>
-                                <TextBlock Text="Unfold loops into sequential code" FontSize="11" Foreground="#00FF00"/>
+                                <TextBlock Text="LOOP UNROLLING" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                <TextBlock Text="Unfold loops into sequential code" FontSize="10" Foreground="#CCCCCC"/>
                             </StackPanel>
-                            <Button Grid.Column="2" Content="⚙" Width="40" Style="{StaticResource CyberpunkButton}" Click="LoopUnrollingConfig_Click"/>
+                            <Button Grid.Column="2" Content="Config" Style="{StaticResource ConfigButton}" Click="LoopUnrollingConfig_Click"/>
                         </Grid>
 
                         <!-- Anti-Tamper -->
@@ -146,23 +157,23 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <CheckBox Grid.Column="0" x:Name="AntiTamperCheckBox" IsChecked="False" Style="{StaticResource CyberpunkCheckBox}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <CheckBox Grid.Column="0" x:Name="AntiTamperCheckBox" IsChecked="False" Style="{StaticResource DarkCheckBox}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                             <StackPanel Grid.Column="1">
-                                <TextBlock Text="ANTI-TAMPER" FontWeight="Bold" Foreground="#00FFFF"/>
-                                <TextBlock Text="Runtime integrity verification" FontSize="11" Foreground="#00FF00"/>
+                                <TextBlock Text="ANTI-TAMPER" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                <TextBlock Text="Runtime integrity verification" FontSize="10" Foreground="#CCCCCC"/>
                             </StackPanel>
-                            <Button Grid.Column="2" Content="⚙" Width="40" Style="{StaticResource CyberpunkButton}" Click="AntiTamperConfig_Click"/>
+                            <Button Grid.Column="2" Content="Config" Style="{StaticResource ConfigButton}" Click="AntiTamperConfig_Click"/>
                         </Grid>
                     </StackPanel>
                 </Border>
 
                 <!-- Output Section -->
-                <Border Style="{StaticResource CyberpunkBorder}" Margin="0,0,0,0">
+                <Border Style="{StaticResource DarkBorder}" Margin="0,0,0,0">
                     <StackPanel>
-                        <TextBlock Text="≡ OUTPUT ASSEMBLY"
-                                   FontSize="13"
+                        <TextBlock Text="OUTPUT ASSEMBLY"
+                                   FontSize="12"
                                    FontWeight="Bold"
-                                   Foreground="#00FF00"
+                                   Foreground="#FFFFFF"
                                    Margin="0,0,0,10"/>
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -173,16 +184,15 @@
                                      x:Name="OutputPathTextBox"
                                      Padding="10"
                                      Text="[ Output path ]"
-                                     Background="#050809"
-                                     Foreground="#00FFFF"
-                                     BorderBrush="#FF00FF"
+                                     Background="#0F0F0F"
+                                     Foreground="#FFFFFF"
+                                     BorderBrush="#333333"
                                      BorderThickness="1"
-                                     CaretBrush="#FF00FF"/>
+                                     CaretBrush="#E01B1B"/>
                             <Button Grid.Column="1"
-                                    Content="►"
+                                    Content="Browse"
                                     Margin="10,0,0,0"
-                                    Width="50"
-                                    Style="{StaticResource CyberpunkButton}"
+                                    Style="{StaticResource MinimalButton}"
                                     Click="BrowseOutputButton_Click"/>
                         </Grid>
                     </StackPanel>
@@ -193,20 +203,20 @@
 
         <!-- Log Viewer -->
         <Border Grid.Row="2"
-                Style="{StaticResource CyberpunkBorder}"
+                Style="{StaticResource DarkBorder}"
                 Margin="20,0,20,10">
             <StackPanel>
-                <TextBlock Text="≡ CONSOLE"
-                           FontSize="13"
+                <TextBlock Text="CONSOLE"
+                           FontSize="12"
                            FontWeight="Bold"
-                           Foreground="#00FF00"
+                           Foreground="#FFFFFF"
                            Margin="0,0,0,8"/>
                 <ScrollViewer Height="100" VerticalScrollBarVisibility="Auto">
                     <TextBlock x:Name="LogTextBlock"
                                Text="[ Ready to obfuscate ]"
                                FontFamily="Courier New"
                                FontSize="9"
-                               Foreground="#00FF00"
+                               Foreground="#CCCCCC"
                                TextWrapping="Wrap"/>
                 </ScrollViewer>
             </StackPanel>
@@ -218,27 +228,27 @@
                     HorizontalAlignment="Center"
                     Margin="20,10,20,20">
             <Button x:Name="ObfuscateButton"
-                    Content="█ OBFUSCATE █"
-                    Padding="40,12"
-                    Background="#00FF00"
-                    Foreground="#0A0E27"
-                    FontSize="13"
-                    FontWeight="Bold"
+                    Content="OBFUSCATE"
+                    Padding="50,10"
+                    Background="#E01B1B"
+                    Foreground="#FFFFFF"
+                    FontSize="12"
+                    FontWeight="SemiBold"
                     Click="ObfuscateButton_Click"
                     Cursor="Hand"
                     Margin="0,0,15,0"
-                    Effect="{StaticResource CyberpunkGlow}"/>
+                    BorderThickness="0"/>
             <Button x:Name="CancelButton"
-                    Content="█ CANCEL █"
-                    Padding="40,12"
-                    Background="#FF00FF"
-                    Foreground="#0A0E27"
-                    FontSize="13"
-                    FontWeight="Bold"
+                    Content="CANCEL"
+                    Padding="50,10"
+                    Background="#333333"
+                    Foreground="#FFFFFF"
+                    FontSize="12"
+                    FontWeight="SemiBold"
                     Click="CancelButton_Click"
                     Cursor="Hand"
                     IsEnabled="False"
-                    Effect="{StaticResource CyberpunkGlow}"/>
+                    BorderThickness="0"/>
         </StackPanel>
 
     </Grid>
