@@ -101,6 +101,53 @@ namespace NucleoDarknet.Core.Protecoes
                 return false;
             }
         }
+
+        /// <summary>
+        /// Serializa IntegrityData para armazenar em string constant
+        /// Wrapper explícito que documenta intenção
+        /// </summary>
+        public static string SerializarParaConstante(IntegrityData data)
+        {
+            if (data == null)
+                throw new ArgumentNullException(nameof(data));
+            return data.Serialize();
+        }
+
+        /// <summary>
+        /// Desserializa IntegrityData de string constant em método obfuscado
+        /// Com tratamento fail-safe para dados corrompidos
+        /// </summary>
+        public static IntegrityData? DesserializarDeConstante(string serializado)
+        {
+            if (string.IsNullOrEmpty(serializado))
+                return null;
+
+            try
+            {
+                var json = System.Text.Encoding.UTF8.GetString(
+                    Convert.FromBase64String(serializado));
+
+                using var doc = System.Text.Json.JsonDocument.Parse(json);
+                var root = doc.RootElement;
+
+                var hashStr = root.GetProperty("OriginalHash").GetString();
+                if (string.IsNullOrEmpty(hashStr))
+                    return null;
+
+                return new IntegrityData
+                {
+                    AssemblyName = root.GetProperty("AssemblyName").GetString() ?? "",
+                    OriginalHash = Convert.FromBase64String(hashStr),
+                    OriginalSize = root.GetProperty("OriginalSize").GetInt32(),
+                    BuildTime = new DateTime(root.GetProperty("BuildTime").GetInt64())
+                };
+            }
+            catch
+            {
+                // Fail-safe para dados inválidos
+                return null;
+            }
+        }
     }
 
     /// <summary>

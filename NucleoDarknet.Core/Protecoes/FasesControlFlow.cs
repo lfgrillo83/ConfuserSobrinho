@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using dnlib.DotNet;
 using dnlib.DotNet.Emit;
 using NucleoDarknet.Core.API;
+using NucleoDarknet.Core.Utilities;
 
 namespace NucleoDarknet.Core.Protecoes
 {
@@ -281,26 +282,11 @@ namespace NucleoDarknet.Core.Protecoes
 
         /// <summary>
         /// Clona uma instrução preservando operand
+        /// Delegado para InstructionUtils
         /// </summary>
         private Instruction ClonarInstrucao(Instruction inst)
         {
-            if (inst.Operand == null)
-                return Instruction.Create(inst.OpCode);
-
-            // Para operands simples
-            if (inst.Operand is int intVal)
-                return Instruction.Create(inst.OpCode, intVal);
-            if (inst.Operand is long longVal)
-                return Instruction.Create(inst.OpCode, longVal);
-            if (inst.Operand is float floatVal)
-                return Instruction.Create(inst.OpCode, floatVal);
-            if (inst.Operand is double doubleVal)
-                return Instruction.Create(inst.OpCode, doubleVal);
-            if (inst.Operand is string strVal)
-                return Instruction.Create(inst.OpCode, strVal);
-
-            // Para operands complexos (Method, Type, Field, etc), reutilizar
-            return inst;
+            return InstructionUtils.ClonarInstrucao(inst);
         }
     }
 
@@ -360,16 +346,21 @@ namespace NucleoDarknet.Core.Protecoes
 
     /// <summary>
     /// Cache de análise de switch statements para evitar re-análise
+    /// Usa ValueTuple para chave, eliminando alocação de strings temporárias
     /// </summary>
     public class SwitchAnalysisCache
     {
-        private readonly Dictionary<string, List<FaseSwitchMangling.SwitchAnalysis>> _cache =
-            new Dictionary<string, List<FaseSwitchMangling.SwitchAnalysis>>();
+        private readonly Dictionary<(string?, string), List<FaseSwitchMangling.SwitchAnalysis>> _cache =
+            new Dictionary<(string?, string), List<FaseSwitchMangling.SwitchAnalysis>>();
 
+        /// <summary>
+        /// Obtém análise em cache ou executa analyzer se não existir
+        /// ValueTuple key elimina alocação de string por lookup
+        /// </summary>
         public List<FaseSwitchMangling.SwitchAnalysis> ObterOuAnalisar(MethodDef metodo,
             Func<MethodDef, List<FaseSwitchMangling.SwitchAnalysis>> analyzer)
         {
-            string key = $"{metodo.DeclaringType?.FullName}::{metodo.Name}";
+            var key = (metodo.DeclaringType?.FullName, metodo.Name);
             if (!_cache.TryGetValue(key, out var resultado))
             {
                 resultado = analyzer(metodo);
@@ -457,38 +448,23 @@ namespace NucleoDarknet.Core.Protecoes
 
             foreach (var handler in metodo.Body.ExceptionHandlers)
             {
-                int tryStart = instructions.IndexOf(handler.TryStart);
-                int tryEnd = handler.TryEnd != null ? instructions.IndexOf(handler.TryEnd) : instructions.Count - 1;
-                int handlerStart = handler.HandlerStart != null ? instructions.IndexOf(handler.HandlerStart) : -1;
-                int handlerEnd = handler.HandlerEnd != null ? instructions.IndexOf(handler.HandlerEnd) : instructions.Count - 1;
-
                 // Try block
-                if (tryStart >= 0 && tryEnd >= tryStart)
-                {
-                    map._ranges.Add(new ProtectedRange
-                    {
-                        StartIndex = tryStart,
-                        EndIndex = tryEnd,
-                        Handler = handler
-                    });
-                }
+                var tryRange = CriarProtectedRange(handler.TryStart, handler.TryEnd, instructions, handler);
+                if (tryRange != null)
+                    map._ranges.Add(tryRange);
 
                 // Handler block
-                if (handlerStart >= 0 && handlerEnd >= handlerStart)
-                {
-                    map._ranges.Add(new ProtectedRange
-                    {
-                        StartIndex = handlerStart,
-                        EndIndex = handlerEnd,
-                        Handler = handler
-                    });
-                }
+                var handlerRange = CriarProtectedRange(handler.HandlerStart, handler.HandlerEnd, instructions, handler);
+                if (handlerRange != null)
+                    map._ranges.Add(handlerRange);
 
                 // Filter block (se existe)
                 if (handler.FilterStart != null)
                 {
                     int filterStart = instructions.IndexOf(handler.FilterStart);
-                    int filterEnd = handlerStart - 1;
+                    int filterEnd = (handlerRange != null) ? handlerRange.StartIndex - 1 :
+                        (handler.HandlerStart != null ? instructions.IndexOf(handler.HandlerStart) - 1 : -2);
+
                     if (filterStart >= 0 && filterEnd >= filterStart)
                     {
                         map._ranges.Add(new ProtectedRange
@@ -502,6 +478,32 @@ namespace NucleoDarknet.Core.Protecoes
             }
 
             return map;
+        }
+
+        /// <summary>
+        /// Helper para criar um range protegido a partir de start/end instructions
+        /// Retorna null se range é inválido
+        /// </summary>
+        private static ProtectedRange? CriarProtectedRange(Instruction? start, Instruction? end,
+            IList<Instruction> instructions, ExceptionHandler handler)
+        {
+            if (start == null)
+                return null;
+
+            int startIdx = instructions.IndexOf(start);
+            if (startIdx < 0)
+                return null;  // Invalid start
+
+            int endIdx = end != null ? instructions.IndexOf(end) : instructions.Count - 1;
+            if (endIdx < startIdx)
+                return null;  // Invalid range
+
+            return new ProtectedRange
+            {
+                StartIndex = startIdx,
+                EndIndex = endIdx,
+                Handler = handler
+            };
         }
 
         /// <summary>
@@ -809,30 +811,11 @@ namespace NucleoDarknet.Core.Protecoes
 
         /// <summary>
         /// Copia uma instrução para reutilização
-        /// Cria uma nova instrução com mesma semântica
+        /// Delegado para InstructionUtils
         /// </summary>
         private Instruction CopiarInstrucao(Instruction instrucao)
         {
-            if (instrucao.Operand == null)
-            {
-                return Instruction.Create(instrucao.OpCode);
-            }
-
-            // Para operandos simples (números, strings)
-            if (instrucao.Operand is int intVal)
-                return Instruction.Create(instrucao.OpCode, intVal);
-            if (instrucao.Operand is long longVal)
-                return Instruction.Create(instrucao.OpCode, longVal);
-            if (instrucao.Operand is float floatVal)
-                return Instruction.Create(instrucao.OpCode, floatVal);
-            if (instrucao.Operand is double doubleVal)
-                return Instruction.Create(instrucao.OpCode, doubleVal);
-            if (instrucao.Operand is string strVal)
-                return Instruction.Create(instrucao.OpCode, strVal);
-
-            // Para operandos complexos (métodos, tipos, fields, etc),
-            // apenas retornar a mesma instrução (reutilização)
-            return instrucao;
+            return InstructionUtils.ClonarInstrucao(instrucao);
         }
     }
 
