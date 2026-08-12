@@ -33,11 +33,26 @@ public partial class App : Application
 
             base.OnStartup(e);
 
+            // Show splash screen
+            LogError($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Creating splash window...");
+            var splash = new SplashWindow();
+            splash.UpdateLoadingText("Loading core engine...");
+            splash.Show();
+
+            // Simulate loading
+            System.Threading.Thread.Sleep(1500);
+
             LogError($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Creating main window...");
+            splash.UpdateLoadingText("Creating interface...");
+            System.Threading.Thread.Sleep(500);
+
             MainWindow = new MainWindow();
 
             LogError($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Showing main window...");
             MainWindow.Show();
+
+            // Close splash
+            splash.Close();
 
             LogError($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Application started successfully!");
         }

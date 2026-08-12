@@ -1,0 +1,53 @@
+<Window x:Class="NucleoDarknet.GUI.SplashWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ConfuserSobrinho"
+        Width="600"
+        Height="400"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False">
+
+    <Grid Background="#1E1E1E">
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+            <!-- Logo/Image -->
+            <Image Source="../confuso.png"
+                   Width="200"
+                   Height="200"
+                   Margin="0,0,0,20"
+                   RenderOptions.BitmapScalingMode="HighQuality"/>
+
+            <!-- Title -->
+            <TextBlock Text="ConfuserSobrinho"
+                       FontSize="32"
+                       FontWeight="Bold"
+                       Foreground="#2196F3"
+                       TextAlignment="Center"
+                       Margin="0,0,0,10"/>
+
+            <!-- Subtitle -->
+            <TextBlock Text=".NET Obfuscator"
+                       FontSize="16"
+                       Foreground="#AAAAAA"
+                       TextAlignment="Center"
+                       Margin="0,0,0,30"/>
+
+            <!-- Loading Progress -->
+            <ProgressBar Height="4"
+                         Background="#333333"
+                         Foreground="#2196F3"
+                         IsIndeterminate="True"
+                         Width="300"
+                         Margin="0,0,0,15"/>
+
+            <!-- Loading Text -->
+            <TextBlock x:Name="LoadingTextBlock"
+                       Text="Initializing..."
+                       FontSize="12"
+                       Foreground="#888888"
+                       TextAlignment="Center"/>
+        </StackPanel>
+    </Grid>
+</Window>
