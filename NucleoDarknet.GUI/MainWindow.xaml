@@ -1,0 +1,25 @@
+<Window x:Class="NucleoDarknet.GUI.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ConfuserSobrinho — .NET Obfuscator"
+        Width="900"
+        Height="700"
+        WindowStartupLocation="CenterScreen"
+        Background="#FAFAFA"
+        Foreground="#333333">
+
+    <Grid>
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+            <TextBlock Text="ConfuserSobrinho"
+                       FontSize="36"
+                       FontWeight="Bold"
+                       Foreground="#2196F3"
+                       TextAlignment="Center"
+                       Margin="0,0,0,20"/>
+            <TextBlock Text="GUI initializing..."
+                       FontSize="16"
+                       TextAlignment="Center"
+                       Foreground="#666666"/>
+        </StackPanel>
+    </Grid>
+</Window>

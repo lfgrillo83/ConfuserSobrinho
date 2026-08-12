@@ -1,14 +1,71 @@
+using System;
+using System.IO;
 using System.Windows;
-using NucleoDarknet.GUI.Views;
 
 namespace NucleoDarknet.GUI;
 
 public partial class App : Application
 {
+    private static readonly string LogPath =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                     "ConfuserSobrinho",
+                     "gui_error.log");
+
+    public App()
+    {
+        AppDomain.CurrentDomain.UnhandledException += (s, e) =>
+        {
+            LogError($"Unhandled Exception: {e.ExceptionObject}");
+        };
+
+        DispatcherUnhandledException += (s, e) =>
+        {
+            LogError($"Dispatcher Exception: {e.Exception}");
+            e.Handled = true;
+        };
+    }
+
     protected override void OnStartup(StartupEventArgs e)
     {
-        base.OnStartup(e);
-        MainWindow = new MainWindow();
-        MainWindow.Show();
+        try
+        {
+            LogError($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Application starting...");
+
+            base.OnStartup(e);
+
+            LogError($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Creating main window...");
+            MainWindow = new MainWindow();
+
+            LogError($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Showing main window...");
+            MainWindow.Show();
+
+            LogError($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Application started successfully!");
+        }
+        catch (Exception ex)
+        {
+            LogError($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] FATAL ERROR: {ex}");
+            MessageBox.Show(
+                $"Failed to start application:\n\n{ex.Message}\n\nSee log file for details:\n{LogPath}",
+                "ConfuserSobrinho — Startup Error",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            Shutdown(1);
+        }
+    }
+
+    private static void LogError(string message)
+    {
+        try
+        {
+            var dir = Path.GetDirectoryName(LogPath);
+            if (!Directory.Exists(dir))
+                Directory.CreateDirectory(dir!);
+
+            File.AppendAllText(LogPath, message + Environment.NewLine);
+        }
+        catch
+        {
+            // Ignore logging errors
+        }
     }
 }
