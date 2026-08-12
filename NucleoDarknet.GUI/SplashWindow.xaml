@@ -10,10 +10,10 @@
         Background="Transparent"
         ShowInTaskbar="False">
 
-    <Grid Background="#1E1E1E">
+    <Grid Background="#0A0E27">
         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
             <!-- Logo/Image -->
-            <Image Source="../confuso.png"
+            <Image x:Name="LogoImage"
                    Width="200"
                    Height="200"
                    Margin="0,0,0,20"
@@ -23,21 +23,23 @@
             <TextBlock Text="ConfuserSobrinho"
                        FontSize="32"
                        FontWeight="Bold"
-                       Foreground="#2196F3"
+                       Foreground="#00FFFF"
                        TextAlignment="Center"
-                       Margin="0,0,0,10"/>
+                       Margin="0,0,0,10"
+                       Effect="{DynamicResource NeonGlow}"/>
 
             <!-- Subtitle -->
             <TextBlock Text=".NET Obfuscator"
                        FontSize="16"
-                       Foreground="#AAAAAA"
+                       Foreground="#FF00FF"
                        TextAlignment="Center"
-                       Margin="0,0,0,30"/>
+                       Margin="0,0,0,30"
+                       Effect="{DynamicResource NeonGlow}"/>
 
             <!-- Loading Progress -->
             <ProgressBar Height="4"
-                         Background="#333333"
-                         Foreground="#2196F3"
+                         Background="#1A1F3A"
+                         Foreground="#00FFFF"
                          IsIndeterminate="True"
                          Width="300"
                          Margin="0,0,0,15"/>
@@ -46,8 +48,15 @@
             <TextBlock x:Name="LoadingTextBlock"
                        Text="Initializing..."
                        FontSize="12"
-                       Foreground="#888888"
+                       Foreground="#00FF00"
                        TextAlignment="Center"/>
         </StackPanel>
+
+        <!-- Border glow effect -->
+        <Border BorderBrush="#FF00FF" BorderThickness="2" Opacity="0.3"/>
     </Grid>
+
+    <Window.Resources>
+        <DropShadowEffect x:Key="NeonGlow" BlurRadius="15" ShadowDepth="0" Opacity="0.8" />
+    </Window.Resources>
 </Window>
