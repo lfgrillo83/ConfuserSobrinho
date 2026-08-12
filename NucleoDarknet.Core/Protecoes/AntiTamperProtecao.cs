@@ -132,6 +132,11 @@ namespace NucleoDarknet.Core.Protecoes
             // Se método tem suficientes instruções, injetar em pontos aleatórios
             if (metodo.Body.Instructions.Count > 10)
                 InjetarEmPontosAleatorios(metodo, integrityData);
+
+            // Simplificar branches após inserção de muitas instruções
+            // Isso evita "Target instruction is too far away for a short branch"
+            metodo.Body.SimplifyBranches();
+            metodo.Body.OptimizeBranches();
         }
 
         /// <summary>
@@ -166,11 +171,8 @@ namespace NucleoDarknet.Core.Protecoes
             instrucoesInjecao.Add(Instruction.Create(OpCodes.Pop));
 
             // Inserir no início (após qualquer HiddenType setup)
-            int insertIdx = 0;
-            foreach (var inst in instrucoesInjecao)
-            {
-                instructions.Insert(insertIdx++, inst);
-            }
+            // Usar InsertRange() para O(n) em vez de Insert() em loop para O(n²)
+            instructions.InsertRange(0, instrucoesInjecao);
 
             metodo.Body.Instructions.Clear();
             foreach (var inst in instructions)
@@ -226,12 +228,8 @@ namespace NucleoDarknet.Core.Protecoes
 
                 instrucoesInjecao.Add(Instruction.Create(OpCodes.Pop));
 
-                // Inserir na posição
-                int insertIdx = pos;
-                foreach (var inst in instrucoesInjecao)
-                {
-                    instructions.Insert(insertIdx++, inst);
-                }
+                // Usar InsertRange() para O(n) em vez de Insert() em loop para O(n²)
+                instructions.InsertRange(pos, instrucoesInjecao);
             }
 
             metodo.Body.Instructions.Clear();

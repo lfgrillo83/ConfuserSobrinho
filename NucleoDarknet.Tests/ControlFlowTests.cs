@@ -2361,6 +2361,114 @@ namespace NucleoDarknet.Tests
             Assert.True(modified >= 1 && modified <= 15);
         }
 
+        // ============ Testes dos Fixes Críticos ============
+
+        [Fact]
+        public void PredicadoOpacoManager_ThreadSafe_NaoGeraDuplicados()
+        {
+            // Arrange
+            var manager = new PredicadoOpacoManager();
+            var ids = new System.Collections.Concurrent.ConcurrentBag<string>();
+
+            // Act
+            Parallel.For(0, 100, i =>
+            {
+                var id = manager.CriarPredicadoVerdadeiro();
+                ids.Add(id);
+            });
+
+            // Assert - sem duplicatas, todas as 100 chamadas retornam o mesmo ID (cacheado)
+            Assert.Equal(100, ids.Count); // 100 IDs adicionados
+            Assert.Single(ids.Distinct()); // Apenas 1 ID distinto (cacheado)
+        }
+
+        [Fact]
+        public void PredicadoOpacoManager_ThreadSafe_IdentidadesUnicas()
+        {
+            // Arrange
+            var manager = new PredicadoOpacoManager();
+            var ids = new System.Collections.Concurrent.ConcurrentBag<string>();
+
+            // Act
+            Parallel.For(0, 100, i =>
+            {
+                var id = manager.CriarPredicadoIdentidade(i);
+                ids.Add(id);
+            });
+
+            // Assert - 100 IDs únicos
+            Assert.Equal(100, ids.Distinct().Count());
+        }
+
+        [Fact]
+        public void AntiTamperInjector_InjetarVerificacao_NaoEhO_N2()
+        {
+            // Arrange - método grande com 1000 instruções
+            var metodo = CriarMetodoComMuitasInstrucoes(1000);
+            var predicados = new PredicadoOpacoManager();
+            var injector = new AntiTamperInjector(predicados);
+
+            var integrityData = new AntiTamperManager.IntegrityData
+            {
+                AssemblyName = "Test",
+                OriginalHash = new byte[] { 1, 2, 3 },
+                OriginalSize = 100
+            };
+
+            // Act
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            injector.InjetarVerificacao(metodo, integrityData);
+            sw.Stop();
+
+            // Assert - deve completar em < 100ms (não 1000ms+)
+            Assert.True(sw.ElapsedMilliseconds < 100,
+                $"Injeção demorou {sw.ElapsedMilliseconds}ms - suspeita O(n²)");
+
+            // Validar que instruções foram injetadas
+            Assert.True(metodo.Body.Instructions.Count > 1010, "Instruções não foram injetadas");
+        }
+
+        [Fact]
+        public void ContextoExecucao_Logger_NullSetterThrows()
+        {
+            // Arrange
+            var contexto = new ContextoExecucao();
+
+            // Act & Assert
+            Assert.Throws<ArgumentNullException>(() => contexto.Logger = null!);
+        }
+
+        [Fact]
+        public void ContextoExecucao_Modulos_NullSetterThrows()
+        {
+            // Arrange
+            var contexto = new ContextoExecucao();
+
+            // Act & Assert
+            Assert.Throws<ArgumentNullException>(() => contexto.Modulos = null!);
+        }
+
+        [Fact]
+        public void ContextoExecucao_LoggerInitialized_ByDefault()
+        {
+            // Arrange & Act
+            var contexto = new ContextoExecucao();
+
+            // Assert
+            Assert.NotNull(contexto.Logger);
+        }
+
+        [Fact]
+        public void ContextoExecucao_ModulosInitialized_ByDefault()
+        {
+            // Arrange & Act
+            var contexto = new ContextoExecucao();
+
+            // Assert
+            Assert.NotNull(contexto.Modulos);
+            Assert.Empty(contexto.Modulos);
+        }
+
         // ============ Helpers ============
 
         private MethodDef CriarMetodoSimples()

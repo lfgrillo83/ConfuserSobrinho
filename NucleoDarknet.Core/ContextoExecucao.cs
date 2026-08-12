@@ -16,12 +16,22 @@ namespace NucleoDarknet.Core
         /// <summary>
         /// Logger para mensagens
         /// </summary>
-        public ILoggerOscurecimento Logger { get; set; }
+        private ILoggerOscurecimento _logger = null!;
+        public ILoggerOscurecimento Logger
+        {
+            get => _logger ?? throw new InvalidOperationException("Logger não foi inicializado");
+            set => _logger = value ?? throw new ArgumentNullException(nameof(value), "Logger não pode ser nulo");
+        }
 
         /// <summary>
         /// Assemblies carregados
         /// </summary>
-        public List<ModuleDefMD> Modulos { get; set; }
+        private List<ModuleDefMD> _modulos = null!;
+        public List<ModuleDefMD> Modulos
+        {
+            get => _modulos ?? new List<ModuleDefMD>();
+            set => _modulos = value ?? throw new ArgumentNullException(nameof(value), "Modulos não pode ser nulo");
+        }
 
         /// <summary>
         /// Indica se este contexto é o DONO dos módulos em <see cref="Modulos"/>.
@@ -74,13 +84,13 @@ namespace NucleoDarknet.Core
 
         public ContextoExecucao()
         {
-            Modulos = new List<ModuleDefMD>();
+            _modulos = new List<ModuleDefMD>();
             Resolvedor = new AssemblyResolver();
             TokenCancelamento = CancellationToken.None;
             Registry = new RegistroServicos();
             Anotacoes = new AnotadorMetadados();
             DataInicio = DateTime.Now;
-            Logger = new LoggerConsole();
+            _logger = new LoggerConsole();
             DiretorioBase = System.Environment.CurrentDirectory;
             DiretorioSaida = System.IO.Path.Combine(DiretorioBase, "output");
         }

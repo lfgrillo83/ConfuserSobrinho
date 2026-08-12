@@ -194,14 +194,31 @@ namespace NucleoDarknet.Core.Protecoes
             int copiasADesdobrar = Math.Min(_unrollFactor, unrollIteracoes);
 
             // Estratégia conservadora: inserir cópias do corpo ANTES do loop
-            // Isso evita invalidar branch targets do backward branch
+            // Usa InsertRange() para O(n) em vez de Insert() em loop para O(n²)
             int insertIdx = analise.StartIndex;
+            var toInsert = new List<Instruction>();
+
             for (int i = 0; i < copiasADesdobrar - 1; i++) // -1 porque já existe 1 cópia
             {
                 foreach (var inst in loopBody)
                 {
-                    var copia = ClonarInstrucao(inst);
-                    instructions.Insert(insertIdx++, copia);
+                    toInsert.Add(ClonarInstrucao(inst));
+                }
+            }
+
+            // Inserção em batch - evita O(n²) ao inserir vários de uma vez
+            // Converter para List<T> para usar InsertRange O(n) ao invés de Insert em loop O(n²)
+            if (toInsert.Count > 0)
+            {
+                var instructionsList = instructions as List<Instruction> ?? new List<Instruction>(instructions);
+                instructionsList.InsertRange(insertIdx, toInsert);
+
+                // Se foi preciso converter para List<T>, copiar de volta
+                if (ReferenceEquals(instructionsList, instructions) == false)
+                {
+                    instructions.Clear();
+                    foreach (var inst in instructionsList)
+                        instructions.Add(inst);
                 }
             }
 
@@ -573,7 +590,7 @@ namespace NucleoDarknet.Core.Protecoes
                     // Iterar de trás para frente para evitar problemas de índice
                     for (int i = switches.Count - 1; i >= 0; i--)
                     {
-                        TransformarSwitch(metodoDef, switches[i]);
+                        TransformarSwitch(metodoDef, switches[i], contexto);
                         switchesTransformados++;
                     }
 
@@ -665,7 +682,7 @@ namespace NucleoDarknet.Core.Protecoes
         /// Transforma um switch em série de comparações e jumps
         /// Respeitando exception handler boundaries quando aplicável
         /// </summary>
-        private void TransformarSwitch(MethodDef metodo, SwitchAnalysis analise)
+        private void TransformarSwitch(MethodDef metodo, SwitchAnalysis analise, ContextoExecucao contexto)
         {
             if (analise.SwitchInstruction == null || analise.Targets == null)
                 return;
@@ -674,7 +691,11 @@ namespace NucleoDarknet.Core.Protecoes
             var switchIdx = instructions.IndexOf(analise.SwitchInstruction);
 
             if (switchIdx < 0)
+            {
+                contexto.Logger.Debug($"Switch em {metodo.Name} não encontrado em IL; " +
+                    $"possível transformação anterior o removeu. Pulando.");
                 return;
+            }
 
             // Verificar exception handlers
             var handlerMap = ExceptionHandlerMap.Construir(metodo);
