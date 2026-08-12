@@ -1,9 +1,20 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk.WindowsDesktop">
 
   <PropertyGroup>
-    <TargetFramework>net6.0</TargetFramework>
+    <TargetFramework>net6.0-windows</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+
+    <UseWPF>true</UseWPF>
+    <StartupObject>NucleoDarknet.GUI.App</StartupObject>
+    <OutputType>WinExe</OutputType>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NucleoDarknet.Core\NucleoDarknet.Core.csproj" />
+    <ProjectReference Include="..\NucleoDarknet.Executor\NucleoDarknet.Executor.csproj" />
+  </ItemGroup>
 
 </Project>

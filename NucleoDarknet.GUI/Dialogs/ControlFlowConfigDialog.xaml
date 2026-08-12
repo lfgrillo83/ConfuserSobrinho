@@ -1,0 +1,129 @@
+<Window x:Class="NucleoDarknet.GUI.Dialogs.ControlFlowConfigDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Control Flow Configuration"
+        Width="450"
+        Height="420"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        Background="{StaticResource BackgroundBrush}">
+
+    <StackPanel Margin="25">
+
+        <!-- Title -->
+        <TextBlock Text="Control Flow Obfuscation"
+                   FontSize="16"
+                   FontWeight="SemiBold"
+                   Foreground="{StaticResource TextPrimaryBrush}"
+                   Margin="0,0,0,15"/>
+
+        <!-- Obfuscation Techniques -->
+        <TextBlock Text="Techniques"
+                   FontSize="14"
+                   FontWeight="SemiBold"
+                   Foreground="{StaticResource TextPrimaryBrush}"
+                   Margin="0,0,0,12"/>
+
+        <Border Background="{StaticResource SurfaceBrush}" CornerRadius="6" Padding="15" Margin="0,0,0,20">
+            <StackPanel>
+                <CheckBox x:Name="JunkCodeCheckBox"
+                          Content="Add junk code (dead code, no-op instructions)"
+                          IsChecked="True"
+                          Margin="0,0,0,10"
+                          Foreground="{StaticResource TextPrimaryBrush}"/>
+                <CheckBox x:Name="OpaquePredicateCheckBox"
+                          Content="Opaque predicates (always-true/false conditions)"
+                          IsChecked="True"
+                          Margin="0,0,0,10"
+                          Foreground="{StaticResource TextPrimaryBrush}"/>
+                <CheckBox x:Name="SwitchMangling"
+                          Content="Mangle switch statements"
+                          IsChecked="True"
+                          Margin="0,0,0,10"
+                          Foreground="{StaticResource TextPrimaryBrush}"/>
+                <CheckBox x:Name="FlatteningCheckBox"
+                          Content="Method call flattening (dispatch via lookup tables)"
+                          IsChecked="False"
+                          Foreground="{StaticResource TextPrimaryBrush}"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Intensity -->
+        <TextBlock Text="Intensity Level"
+                   FontSize="14"
+                   FontWeight="SemiBold"
+                   Foreground="{StaticResource TextPrimaryBrush}"
+                   Margin="0,0,0,12"/>
+
+        <Border Background="{StaticResource SurfaceBrush}" CornerRadius="6" Padding="15" Margin="0,0,0,20">
+            <StackPanel>
+                <RadioButton x:Name="LowIntensityRadio"
+                             Content="Low (faster, minimal complexity increase)"
+                             Margin="0,0,0,10"
+                             Foreground="{StaticResource TextPrimaryBrush}"/>
+                <RadioButton x:Name="MediumIntensityRadio"
+                             Content="Medium (balanced obfuscation and performance)"
+                             IsChecked="True"
+                             Margin="0,0,0,10"
+                             Foreground="{StaticResource TextPrimaryBrush}"/>
+                <RadioButton x:Name="HighIntensityRadio"
+                             Content="High (slower, maximum obfuscation)"
+                             Foreground="{StaticResource TextPrimaryBrush}"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Junk Code Options -->
+        <TextBlock Text="Junk Code Ratio"
+                   FontSize="13"
+                   FontWeight="SemiBold"
+                   Foreground="{StaticResource TextPrimaryBrush}"
+                   Margin="0,0,0,10"/>
+
+        <Border Margin="0,0,0,20" Background="{StaticResource SurfaceBrush}" Padding="15" CornerRadius="6">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="60"/>
+            </Grid.ColumnDefinitions>
+            <Slider x:Name="JunkCodeSlider"
+                    Grid.Column="0"
+                    Minimum="0"
+                    Maximum="100"
+                    Value="30"
+                    VerticalAlignment="Center"
+                    Margin="0,0,15,0"/>
+            <TextBlock Grid.Column="1"
+                       x:Name="JunkCodeValueText"
+                       Text="30%"
+                       FontWeight="SemiBold"
+                       Foreground="{StaticResource TextPrimaryBrush}"
+                       VerticalAlignment="Center"/>
+                </Grid>
+        </Border>
+
+        <!-- Buttons -->
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,15,0,0">
+            <Button x:Name="OKButton"
+                    Content="OK"
+                    Padding="25,10"
+                    Background="{StaticResource PrimaryBrush}"
+                    Foreground="White"
+                    FontWeight="SemiBold"
+                    Click="OKButton_Click"
+                    Margin="0,0,10,0"
+                    IsDefault="True"
+                    Cursor="Hand"/>
+            <Button x:Name="CancelButton"
+                    Content="Cancel"
+                    Padding="25,10"
+                    Background="#E0E0E0"
+                    Foreground="{StaticResource TextPrimaryBrush}"
+                    FontWeight="SemiBold"
+                    Click="CancelButton_Click"
+                    IsCancel="True"
+                    Cursor="Hand"/>
+        </StackPanel>
+
+    </StackPanel>
+
+</Window>

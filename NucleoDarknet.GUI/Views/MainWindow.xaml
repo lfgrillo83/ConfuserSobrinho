@@ -1,0 +1,334 @@
+<Window x:Class="NucleoDarknet.GUI.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ConfuserSobrinho — .NET Obfuscator"
+        Width="1000"
+        Height="800"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource BackgroundBrush}"
+        Foreground="{StaticResource TextPrimaryBrush}">
+
+    <DockPanel LastChildFill="True" Margin="20">
+
+        <!-- Header -->
+        <Border DockPanel.Dock="Top" Margin="0,0,0,25">
+            <StackPanel>
+                <TextBlock Text="ConfuserSobrinho"
+                           FontSize="32"
+                           FontWeight="Bold"
+                           Foreground="{StaticResource PrimaryBrush}"/>
+                <TextBlock Text=".NET Assembly Obfuscation Engine"
+                           FontSize="13"
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           Margin="0,5,0,0"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Main Content ScrollViewer -->
+        <ScrollViewer DockPanel.Dock="Top" VerticalScrollBarVisibility="Auto" Margin="0,0,0,20">
+            <StackPanel>
+
+                <!-- Input Assembly Section -->
+                <Border Background="{StaticResource SurfaceBrush}"
+                        CornerRadius="8"
+                        Padding="20"
+                        Margin="{StaticResource DefaultMargin}"
+                        BorderBrush="#E0E0E0"
+                        BorderThickness="1">
+                    <StackPanel>
+                        <TextBlock Text="Input Assembly"
+                                   FontSize="15"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,12"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="InputPathTextBox"
+                                     Grid.Column="0"
+                                     Padding="12"
+                                     Text="{Binding InputAssemblyPath}"
+                                     IsReadOnly="True"
+                                     Background="#FFFFFF"
+                                     BorderBrush="#E0E0E0"
+                                     BorderThickness="1"
+                                     VerticalContentAlignment="Center"/>
+                            <Button Grid.Column="1"
+                                    Content="Browse..."
+                                    Padding="20,12"
+                                    Margin="10,0,0,0"
+                                    Background="{StaticResource PrimaryBrush}"
+                                    Foreground="White"
+                                    FontWeight="SemiBold"
+                                    Click="BrowseInputButton_Click"
+                                    Cursor="Hand"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Protections Section -->
+                <Border Background="{StaticResource SurfaceBrush}"
+                        CornerRadius="8"
+                        Padding="20"
+                        Margin="{StaticResource DefaultMargin}"
+                        BorderBrush="#E0E0E0"
+                        BorderThickness="1">
+                    <StackPanel>
+                        <TextBlock Text="Protections"
+                                   FontSize="15"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,18"/>
+
+                        <!-- Renaming Protection -->
+                        <Grid Margin="0,0,0,16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <CheckBox x:Name="RenamingCheckBox"
+                                      Grid.Column="0"
+                                      IsChecked="True"
+                                      VerticalAlignment="Top"
+                                      Margin="0,2,12,0"/>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="Renaming"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource TextPrimaryBrush}"/>
+                                <TextBlock Text="Rename types, methods, fields, and properties with obfuscated names"
+                                           FontSize="12"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <Button Grid.Column="2"
+                                    Content="Config"
+                                    Padding="15,8"
+                                    Background="{StaticResource AccentBrush}"
+                                    Foreground="White"
+                                    FontWeight="SemiBold"
+                                    Click="RenamingConfig_Click"
+                                    Cursor="Hand"
+                                    Margin="10,0,0,0"/>
+                        </Grid>
+
+                        <!-- Control Flow Protection -->
+                        <Grid Margin="0,0,0,16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <CheckBox x:Name="ControlFlowCheckBox"
+                                      Grid.Column="0"
+                                      IsChecked="True"
+                                      VerticalAlignment="Top"
+                                      Margin="0,2,12,0"/>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="Control Flow Obfuscation"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource TextPrimaryBrush}"/>
+                                <TextBlock Text="Obfuscate switch/if statements with opaque predicates and junk code"
+                                           FontSize="12"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <Button Grid.Column="2"
+                                    Content="Config"
+                                    Padding="15,8"
+                                    Background="{StaticResource AccentBrush}"
+                                    Foreground="White"
+                                    FontWeight="SemiBold"
+                                    Click="ControlFlowConfig_Click"
+                                    Cursor="Hand"
+                                    Margin="10,0,0,0"/>
+                        </Grid>
+
+                        <!-- Loop Unrolling Protection -->
+                        <Grid Margin="0,0,0,16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <CheckBox x:Name="LoopUnrollingCheckBox"
+                                      Grid.Column="0"
+                                      IsChecked="False"
+                                      VerticalAlignment="Top"
+                                      Margin="0,2,12,0"/>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="Loop Unrolling"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource TextPrimaryBrush}"/>
+                                <TextBlock Text="Unfold loops to obscure iteration logic and increase code complexity"
+                                           FontSize="12"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <Button Grid.Column="2"
+                                    Content="Config"
+                                    Padding="15,8"
+                                    Background="{StaticResource AccentBrush}"
+                                    Foreground="White"
+                                    FontWeight="SemiBold"
+                                    Click="LoopUnrollingConfig_Click"
+                                    Cursor="Hand"
+                                    Margin="10,0,0,0"/>
+                        </Grid>
+
+                        <!-- Anti-Tamper Protection -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <CheckBox x:Name="AntiTamperCheckBox"
+                                      Grid.Column="0"
+                                      IsChecked="False"
+                                      VerticalAlignment="Top"
+                                      Margin="0,2,12,0"/>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="Anti-Tamper Protection"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource TextPrimaryBrush}"/>
+                                <TextBlock Text="Detect assembly modifications at runtime and prevent reverse engineering"
+                                           FontSize="12"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <Button Grid.Column="2"
+                                    Content="Config"
+                                    Padding="15,8"
+                                    Background="{StaticResource AccentBrush}"
+                                    Foreground="White"
+                                    FontWeight="SemiBold"
+                                    Click="AntiTamperConfig_Click"
+                                    Cursor="Hand"
+                                    Margin="10,0,0,0"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Output Section -->
+                <Border Background="{StaticResource SurfaceBrush}"
+                        CornerRadius="8"
+                        Padding="20"
+                        Margin="{StaticResource DefaultMargin}"
+                        BorderBrush="#E0E0E0"
+                        BorderThickness="1">
+                    <StackPanel>
+                        <TextBlock Text="Output Assembly"
+                                   FontSize="15"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,12"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="OutputPathTextBox"
+                                     Grid.Column="0"
+                                     Padding="12"
+                                     Text="{Binding OutputAssemblyPath}"
+                                     Background="#FFFFFF"
+                                     BorderBrush="#E0E0E0"
+                                     BorderThickness="1"
+                                     VerticalContentAlignment="Center"/>
+                            <Button Grid.Column="1"
+                                    Content="Browse..."
+                                    Padding="20,12"
+                                    Margin="10,0,0,0"
+                                    Background="{StaticResource PrimaryBrush}"
+                                    Foreground="White"
+                                    FontWeight="SemiBold"
+                                    Click="BrowseOutputButton_Click"
+                                    Cursor="Hand"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Progress Section -->
+        <Border DockPanel.Dock="Bottom"
+                Background="{StaticResource SurfaceBrush}"
+                CornerRadius="8"
+                Padding="20"
+                Margin="0,0,0,15"
+                BorderBrush="#E0E0E0"
+                BorderThickness="1">
+            <StackPanel>
+                <ProgressBar x:Name="ProgressBar"
+                             Height="8"
+                             Background="#E0E0E0"
+                             Foreground="{StaticResource PrimaryBrush}"
+                             Value="0"
+                             Maximum="100"
+                             Margin="0,0,0,12"/>
+                <TextBlock x:Name="StatusTextBlock"
+                           Text="Ready"
+                           FontSize="13"
+                           Foreground="{StaticResource TextSecondaryBrush}"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Log Viewer -->
+        <Border DockPanel.Dock="Bottom"
+                Background="{StaticResource SurfaceBrush}"
+                CornerRadius="8"
+                Padding="20"
+                Margin="0,0,0,15"
+                BorderBrush="#E0E0E0"
+                BorderThickness="1">
+            <StackPanel>
+                <TextBlock Text="Logs"
+                           FontSize="13"
+                           FontWeight="SemiBold"
+                           Margin="0,0,0,12"/>
+                <ScrollViewer Height="180" VerticalScrollBarVisibility="Auto">
+                    <TextBlock x:Name="LogTextBlock"
+                               Text="Awaiting input..."
+                               FontFamily="Consolas"
+                               FontSize="11"
+                               Foreground="#333333"
+                               TextWrapping="Wrap"
+                               Padding="0"/>
+                </ScrollViewer>
+            </StackPanel>
+        </Border>
+
+        <!-- Action Buttons -->
+        <StackPanel DockPanel.Dock="Bottom"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Margin="0,0,0,0">
+            <Button x:Name="ObfuscateButton"
+                    Content="Obfuscate"
+                    Padding="35,14"
+                    Background="{StaticResource PrimaryBrush}"
+                    Foreground="White"
+                    FontSize="14"
+                    FontWeight="SemiBold"
+                    Click="ObfuscateButton_Click"
+                    Cursor="Hand"
+                    Margin="0,0,12,0"/>
+            <Button x:Name="CancelButton"
+                    Content="Cancel"
+                    Padding="35,14"
+                    Background="#E0E0E0"
+                    Foreground="{StaticResource TextPrimaryBrush}"
+                    FontSize="14"
+                    FontWeight="SemiBold"
+                    Click="CancelButton_Click"
+                    Cursor="Hand"
+                    IsEnabled="False"/>
+        </StackPanel>
+
+    </DockPanel>
+</Window>
