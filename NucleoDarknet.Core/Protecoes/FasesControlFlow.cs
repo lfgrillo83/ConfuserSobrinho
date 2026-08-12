@@ -998,4 +998,72 @@ namespace NucleoDarknet.Core.Protecoes
             };
         }
     }
+
+    /// <summary>
+    /// Fase de injeção de verificações anti-tamper
+    /// Injeta checks de integridade em 5-10% dos métodos
+    /// </summary>
+    public class FaseAntiTamperInjection : FaseProtecao
+    {
+        private readonly AntiTamperInjector _injector;
+        private readonly AntiTamperManager.IntegrityData _integrityData;
+        private readonly Random _random = new Random();
+
+        public override AlvosProtecao Alvos => AlvosProtecao.Metodos;
+        public override string Nome => "Anti-Tamper Injection";
+
+        public FaseAntiTamperInjection(ProtecaoBase protecao,
+            AntiTamperInjector injector,
+            AntiTamperManager.IntegrityData integrityData)
+            : base(protecao)
+        {
+            _injector = injector ?? throw new ArgumentNullException(nameof(injector));
+            _integrityData = integrityData ?? throw new ArgumentNullException(nameof(integrityData));
+        }
+
+        protected override void ExecutarInterno(ContextoExecucao contexto, ParametrosProtecao parametros)
+        {
+            if (parametros?.Alvos == null)
+                return;
+
+            var alvosList = parametros.Alvos.ToList();
+            if (alvosList.Count <= 0)
+                return;
+
+            int processados = 0;
+            int injecoesFazidas = 0;
+
+            // Selecionar 5-10% dos métodos para injetar verificação
+            int percentualInjecao = _random.Next(5, 11);
+            int alvosCount = alvosList.Count;
+            int quantidadeParaInjetar = Math.Max(1, (alvosCount * percentualInjecao) / 100);
+
+            var alvosAleatorios = alvosList
+                .Cast<MethodDef>()
+                .Where(m => m?.Body != null && m.Body.Instructions.Count > 0)
+                .OrderBy(_ => _random.Next())
+                .Take(quantidadeParaInjetar)
+                .ToList();
+
+            foreach (var alvo in alvosAleatorios)
+            {
+                contexto.VerificarCancelamento();
+
+                try
+                {
+                    _injector.InjetarVerificacao(alvo, _integrityData);
+                    injecoesFazidas++;
+                }
+                catch (Exception ex)
+                {
+                    contexto.Logger.Aviso($"Erro ao injetar anti-tamper em {alvo.Name}: {ex.Message}");
+                }
+
+                processados++;
+            }
+
+            contexto.Logger.Debug($"Fase {Nome}: {processados} métodos processados, " +
+                $"{injecoesFazidas} verificações injetadas ({percentualInjecao}%)");
+        }
+    }
 }

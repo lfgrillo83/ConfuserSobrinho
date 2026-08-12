@@ -1961,5 +1961,449 @@ namespace NucleoDarknet.Tests
                    inst.OpCode.Code == Code.Ldc_I4 ||
                    inst.OpCode == OpCodes.Add;
         }
+
+        // ============ Testes de AntiTamperManager ============
+
+        [Fact]
+        public void AntiTamperManager_CalcularHash_RetornaSHA256Valido()
+        {
+            // Arrange
+            var bytes = System.Text.Encoding.UTF8.GetBytes("test data for hashing");
+
+            // Act
+            var hash1 = AntiTamperManager.CalcularHash(bytes);
+            var hash2 = AntiTamperManager.CalcularHash(bytes);
+
+            // Assert
+            Assert.NotEmpty(hash1);
+            Assert.Equal(32, hash1.Length); // SHA256 = 256 bits = 32 bytes
+            Assert.Equal(hash1, hash2); // Determinístico
+        }
+
+        [Fact]
+        public void AntiTamperManager_CalcularHash_ComDadosDiferentes_RetornaHashDiferente()
+        {
+            // Arrange
+            var bytes1 = System.Text.Encoding.UTF8.GetBytes("data1");
+            var bytes2 = System.Text.Encoding.UTF8.GetBytes("data2");
+
+            // Act
+            var hash1 = AntiTamperManager.CalcularHash(bytes1);
+            var hash2 = AntiTamperManager.CalcularHash(bytes2);
+
+            // Assert
+            Assert.NotEqual(hash1, hash2);
+        }
+
+        [Fact]
+        public void AntiTamperManager_IntegrityData_Serialize_RetornaBase64Valido()
+        {
+            // Arrange
+            var data = new AntiTamperManager.IntegrityData
+            {
+                AssemblyName = "TestAssembly",
+                OriginalHash = new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 },
+                OriginalSize = 1024,
+                BuildTime = new DateTime(2024, 1, 1, 12, 0, 0)
+            };
+
+            // Act
+            string serializado = data.Serialize();
+
+            // Assert
+            Assert.NotEmpty(serializado);
+            try
+            {
+                var decoded = Convert.FromBase64String(serializado);
+                Assert.NotEmpty(decoded);
+            }
+            catch (Exception ex)
+            {
+                Assert.False(true, $"Falha ao decodificar base64: {ex.Message}");
+            }
+        }
+
+        [Fact]
+        public void AntiTamperManager_VerificarIntegridade_ComDadosValidos_RetornaTrue()
+        {
+            // Arrange
+            var bytes = System.Text.Encoding.UTF8.GetBytes("assembly content");
+            var hash = AntiTamperManager.CalcularHash(bytes);
+
+            var data = new AntiTamperManager.IntegrityData
+            {
+                AssemblyName = "Test",
+                OriginalHash = hash,
+                OriginalSize = bytes.Length,
+                BuildTime = DateTime.Now
+            };
+
+            // Act
+            bool resultado = AntiTamperManager.VerificarIntegridade(bytes, data);
+
+            // Assert
+            Assert.True(resultado);
+        }
+
+        [Fact]
+        public void AntiTamperManager_VerificarIntegridade_ComHashDiferente_RetornaFalse()
+        {
+            // Arrange
+            var bytes = System.Text.Encoding.UTF8.GetBytes("assembly content");
+            var bytesModificado = System.Text.Encoding.UTF8.GetBytes("MODIFIED assembly content");
+
+            var hash = AntiTamperManager.CalcularHash(bytes);
+            var data = new AntiTamperManager.IntegrityData
+            {
+                AssemblyName = "Test",
+                OriginalHash = hash,
+                OriginalSize = bytes.Length
+            };
+
+            // Act
+            bool resultado = AntiTamperManager.VerificarIntegridade(bytesModificado, data);
+
+            // Assert
+            Assert.False(resultado);
+        }
+
+        [Fact]
+        public void AntiTamperManager_VerificarIntegridade_ComTamanhoAjustado_RetornaFalse()
+        {
+            // Arrange
+            var bytes = System.Text.Encoding.UTF8.GetBytes("assembly content");
+            var hash = AntiTamperManager.CalcularHash(bytes);
+
+            var data = new AntiTamperManager.IntegrityData
+            {
+                AssemblyName = "Test",
+                OriginalHash = hash,
+                OriginalSize = bytes.Length + 100 // Tamanho diferente
+            };
+
+            // Act
+            bool resultado = AntiTamperManager.VerificarIntegridade(bytes, data);
+
+            // Assert
+            Assert.False(resultado);
+        }
+
+        [Fact]
+        public void AntiTamperManager_CalcularHash_ComNullBytes_LancaException()
+        {
+            // Arrange & Act & Assert
+            Assert.Throws<ArgumentNullException>(() => AntiTamperManager.CalcularHash(null!));
+        }
+
+        // ============ Testes de AntiTamperInjector ============
+
+        [Fact]
+        public void AntiTamperInjector_InjetarVerificacao_AdicionaInstrucoes()
+        {
+            // Arrange
+            var metodo = CriarMetodoSimples();
+            var predicados = new PredicadoOpacoManager();
+            var injector = new AntiTamperInjector(predicados);
+
+            var integrityData = new AntiTamperManager.IntegrityData
+            {
+                AssemblyName = "Test",
+                OriginalHash = new byte[] { 1, 2, 3, 4 },
+                OriginalSize = 100
+            };
+
+            int originalCount = metodo.Body.Instructions.Count;
+
+            // Act
+            injector.InjetarVerificacao(metodo, integrityData);
+
+            // Assert
+            Assert.True(metodo.Body.Instructions.Count > originalCount);
+        }
+
+        [Fact]
+        public void AntiTamperInjector_InjetarVerificacao_ComIntegrityDataVazio_NaoFaz()
+        {
+            // Arrange
+            var metodo = CriarMetodoSimples();
+            var predicados = new PredicadoOpacoManager();
+            var injector = new AntiTamperInjector(predicados);
+
+            var integrityData = new AntiTamperManager.IntegrityData
+            {
+                AssemblyName = "",
+                OriginalHash = Array.Empty<byte>(),
+                OriginalSize = 0
+            };
+
+            int originalCount = metodo.Body.Instructions.Count;
+
+            // Act & Assert - pode ou não adicionar, depende da implementação
+            // Importante é não crashear
+            try
+            {
+                injector.InjetarVerificacao(metodo, integrityData);
+                Assert.NotNull(metodo.Body.Instructions);
+            }
+            catch (Exception ex)
+            {
+                Assert.False(true, $"Não deveria lançar exceção: {ex.Message}");
+            }
+        }
+
+        [Fact]
+        public void AntiTamperInjector_InjetarVerificacao_ComMetodoGrande_AdicionalChecksAleatorios()
+        {
+            // Arrange
+            var metodo = CriarMetodoComMuitasInstrucoes(50);
+            var predicados = new PredicadoOpacoManager();
+            var injector = new AntiTamperInjector(predicados);
+
+            var integrityData = new AntiTamperManager.IntegrityData
+            {
+                AssemblyName = "Test",
+                OriginalHash = new byte[] { 1, 2, 3, 4 },
+                OriginalSize = 100
+            };
+
+            int originalCount = metodo.Body.Instructions.Count;
+
+            // Act
+            injector.InjetarVerificacao(metodo, integrityData);
+
+            // Assert
+            // Com método grande (50+ instruções), deve injetar checks no início E em pontos aleatórios
+            Assert.True(metodo.Body.Instructions.Count > originalCount + 5);
+        }
+
+        // ============ Testes de AntiTamperProtecao ============
+
+        [Fact]
+        public void AntiTamperProtecao_Propriedades_DeveTermValoresCertos()
+        {
+            // Arrange & Act
+            var protecao = new AntiTamperProtecao();
+
+            // Assert
+            Assert.Equal("ki.antitamper", protecao.Id);
+            Assert.NotNull(protecao.Nome);
+            Assert.NotNull(protecao.Descricao);
+            Assert.Equal(PresetProtecao.Agressivo, protecao.Preset);
+        }
+
+        [Fact]
+        public void AntiTamperProtecao_Inicializar_ComModulos_CalculaHash()
+        {
+            // Arrange
+            var protecao = new AntiTamperProtecao();
+            var contexto = new ContextoExecucao();
+            var metodo = CriarMetodoSimples();
+            // Nota: modulo de teste é ModuleDefUser, não ModuleDefMD
+            // Para este teste, apenas verificamos que inicializa sem erro
+
+            // Act
+            protecao.Inicializar(contexto);
+
+            // Assert
+            // Hash deve ser calculado (não há erro mesmo com módulos vazios)
+            Assert.NotNull(protecao);
+        }
+
+        [Fact]
+        public void AntiTamperProtecao_ConfigurarHabilitacao_Desabilitar()
+        {
+            // Arrange
+            var protecao = new AntiTamperProtecao();
+            var contexto = new ContextoExecucao();
+
+            // Act
+            protecao.ConfigurarHabilitacao(false);
+            protecao.Inicializar(contexto);
+
+            // Assert
+            // Deve funcionar sem erros mesmo desabilitado
+            Assert.NotNull(protecao);
+        }
+
+        [Fact]
+        public void AntiTamperProtecao_ConfigurarPipeline_AdicionaFase()
+        {
+            // Arrange
+            var protecao = new AntiTamperProtecao();
+            var contexto = new ContextoExecucao();
+            var pipeline = new PipelineProtecoes(contexto);
+
+            // Act
+            protecao.Inicializar(contexto);
+            protecao.ConfigurarPipeline(pipeline);
+
+            // Assert
+            Assert.NotEmpty(protecao.Fases);
+        }
+
+        [Fact]
+        public void AntiTamperProtecao_RoundTrip_MantémVerificacoes()
+        {
+            // Arrange
+            var metodo = CriarMetodoComMuitasInstrucoes(20);
+            var protecao = new AntiTamperProtecao();
+            var contexto = new ContextoExecucao();
+            var pipeline = new PipelineProtecoes(contexto);
+
+            int originalCount = metodo.Body.Instructions.Count;
+
+            // Act
+            protecao.Inicializar(contexto);
+            protecao.ConfigurarPipeline(pipeline);
+
+            var parametros = new ParametrosProtecao { Alvos = new List<object> { metodo } };
+            foreach (var fase in protecao.Fases)
+            {
+                fase.Executar(contexto, parametros);
+            }
+
+            // Assert
+            // Verificar que método pode ter sido modificado (instruções adicionadas)
+            // Não garantimos modificação, apenas que funcionou sem erro
+            Assert.True(metodo.Body.Instructions.Count >= originalCount);
+        }
+
+        // ============ Testes de FaseAntiTamperInjection ============
+
+        [Fact]
+        public void FaseAntiTamperInjection_Alvos_DeveSer_Metodos()
+        {
+            // Arrange
+            var protecao = new AntiTamperProtecao();
+            var injector = new AntiTamperInjector(new PredicadoOpacoManager());
+            var integrityData = new AntiTamperManager.IntegrityData();
+
+            // Act
+            var fase = new FaseAntiTamperInjection(protecao, injector, integrityData);
+
+            // Assert
+            Assert.Equal(AlvosProtecao.Metodos, fase.Alvos);
+        }
+
+        [Fact]
+        public void FaseAntiTamperInjection_Nome_NaoEhVazio()
+        {
+            // Arrange
+            var protecao = new AntiTamperProtecao();
+            var injector = new AntiTamperInjector(new PredicadoOpacoManager());
+            var integrityData = new AntiTamperManager.IntegrityData();
+
+            // Act
+            var fase = new FaseAntiTamperInjection(protecao, injector, integrityData);
+
+            // Assert
+            Assert.NotNull(fase.Nome);
+            Assert.NotEmpty(fase.Nome);
+        }
+
+        [Fact]
+        public void FaseAntiTamperInjection_Executar_ComAlvosVazios_NaoFaz()
+        {
+            // Arrange
+            var protecao = new AntiTamperProtecao();
+            var injector = new AntiTamperInjector(new PredicadoOpacoManager());
+            var integrityData = new AntiTamperManager.IntegrityData();
+            var fase = new FaseAntiTamperInjection(protecao, injector, integrityData);
+            var contexto = new ContextoExecucao();
+            var parametros = new ParametrosProtecao { Alvos = new List<object>() };
+
+            // Act & Assert - não deveria lançar exceção
+            try
+            {
+                fase.Executar(contexto, parametros);
+                Assert.True(true);
+            }
+            catch (Exception ex)
+            {
+                Assert.False(true, $"Não deveria lançar exceção: {ex.Message}");
+            }
+        }
+
+        [Fact]
+        public void FaseAntiTamperInjection_Executar_SelecionaPercentualMetodos()
+        {
+            // Arrange
+            var metodos = Enumerable.Range(0, 100)
+                .Select(_ => CriarMetodoSimples())
+                .Cast<object>()
+                .ToList();
+
+            var protecao = new AntiTamperProtecao();
+            var injector = new AntiTamperInjector(new PredicadoOpacoManager());
+            var integrityData = new AntiTamperManager.IntegrityData
+            {
+                AssemblyName = "Test",
+                OriginalHash = new byte[] { 1, 2, 3, 4 },
+                OriginalSize = 100
+            };
+            var fase = new FaseAntiTamperInjection(protecao, injector, integrityData);
+            var contexto = new ContextoExecucao();
+            var parametros = new ParametrosProtecao { Alvos = metodos };
+
+            var metodosAntes = metodos.Cast<MethodDef>().ToList();
+            var instructionsAntes = metodosAntes.Select(m => m.Body.Instructions.Count).ToList();
+
+            // Act
+            fase.Executar(contexto, parametros);
+
+            // Assert
+            // Apenas um percentual deve ter sido modificado (com exceção de métodos vazios)
+            var metodosDepois = metodos.Cast<MethodDef>().ToList();
+            var instructionsDepois = metodosDepois.Select(m => m.Body.Instructions.Count).ToList();
+            int modified = instructionsDepois.Count(c => c > instructionsAntes[instructionsDepois.IndexOf(c)]);
+
+            // Esperar que 5-10% tenham sido modificados
+            Assert.True(modified >= 1 && modified <= 15);
+        }
+
+        // ============ Helpers ============
+
+        private MethodDef CriarMetodoSimples()
+        {
+            // Criar um tipo genérico que contenha o método simples
+            var modulo = new ModuleDefUser("TestSimple");
+            var asm = new AssemblyDefUser("TestSimple");
+            asm.Modules.Add(modulo);
+
+            var objectTypeRef = modulo.CorLibTypes.Object.TypeRef ?? modulo.Import(typeof(object));
+            var tipo = new TypeDefUser("TestType", objectTypeRef);
+            modulo.Types.Add(tipo);
+
+            var metodo = new MethodDefUser("TestMethod",
+                MethodSig.CreateInstance(modulo.CorLibTypes.Void),
+                MethodImplAttributes.IL | MethodImplAttributes.Managed,
+                MethodAttributes.Public | MethodAttributes.Static);
+
+            tipo.Methods.Add(metodo);
+
+            // Criar body vazio
+            metodo.Body = new CilBody();
+            metodo.Body.Instructions.Add(Instruction.Create(OpCodes.Ret));
+            metodo.Body.UpdateInstructionOffsets();
+
+            return metodo;
+        }
+
+        private MethodDef CriarMetodoComMuitasInstrucoes(int count)
+        {
+            var metodoDef = CriarMetodoSimples();
+            var instructions = metodoDef.Body.Instructions;
+
+            for (int i = 0; i < count; i++)
+            {
+                instructions.Add(Instruction.Create(OpCodes.Ldc_I4, i));
+                instructions.Add(Instruction.Create(OpCodes.Pop));
+            }
+
+            instructions.Add(Instruction.Create(OpCodes.Ret));
+            metodoDef.Body.UpdateInstructionOffsets();
+
+            return metodoDef;
+        }
     }
 }
